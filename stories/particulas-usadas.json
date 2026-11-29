@@ -231,5 +231,28 @@
     "paleta": "hielo",
     "melodia": "para_elisa",
     "fondo": "azul"
+  },
+  {
+    "fecha": "2026-11-29",
+    "slug": "satisfy-2026-11-29-anillos-cielo",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-11-29-anillos-cielo/satisfy-2026-11-29-anillos-cielo.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "paleta": "cielo",
+    "melodia": "frere_jacques",
+    "fondo": "noche"
+  },
+  {
+    "fecha": "2026-11-29",
+    "slug": "satisfy-2026-11-29-pinzas-arcoiris",
+    "mecanismo": "pinzas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-11-29-pinzas-arcoiris/satisfy-2026-11-29-pinzas-arcoiris.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "arcoiris",
+    "escala": "fa_mayor",
+    "pinzas": 2,
+    "fondo": "bosque"
   }
 ]

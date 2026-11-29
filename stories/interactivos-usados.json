@@ -110,5 +110,21 @@
   "tema": null,
   "slug": "satisfy-2026-11-28-interactivo-cuenta",
   "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-11-28-interactivo-cuenta/satisfy-2026-11-28-interactivo-cuenta.mp4"
+ },
+ {
+  "fecha": "2026-11-29",
+  "canal": "skin",
+  "tipo": "postimagen",
+  "tema": null,
+  "slug": "skin-2026-11-29-interactivo-postimagen",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/skin/skin-2026-11-29-interactivo-postimagen/skin-2026-11-29-interactivo-postimagen.mp4"
+ },
+ {
+  "fecha": "2026-11-29",
+  "canal": "football",
+  "tipo": "cuenta",
+  "tema": null,
+  "slug": "football-2026-11-29-interactivo-cuenta",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/football/football-2026-11-29-interactivo-cuenta/football-2026-11-29-interactivo-cuenta.mp4"
  }
 ]
