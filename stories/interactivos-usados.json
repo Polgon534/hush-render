@@ -158,5 +158,29 @@
   "tema": null,
   "slug": "satisfy-2026-11-30-interactivo-sigue",
   "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-11-30-interactivo-sigue/satisfy-2026-11-30-interactivo-sigue.mp4"
+ },
+ {
+  "fecha": "2026-12-01",
+  "canal": "skin",
+  "tipo": "troxler",
+  "tema": null,
+  "slug": "skin-2026-12-01-interactivo-troxler",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/skin/skin-2026-12-01-interactivo-troxler/skin-2026-12-01-interactivo-troxler.mp4"
+ },
+ {
+  "fecha": "2026-12-01",
+  "canal": "football",
+  "tipo": "cuenta",
+  "tema": null,
+  "slug": "football-2026-12-01-interactivo-cuenta",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/football/football-2026-12-01-interactivo-cuenta/football-2026-12-01-interactivo-cuenta.mp4"
+ },
+ {
+  "fecha": "2026-12-01",
+  "canal": "satisfy",
+  "tipo": "cuenta",
+  "tema": null,
+  "slug": "satisfy-2026-12-01-interactivo-cuenta",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-01-interactivo-cuenta/satisfy-2026-12-01-interactivo-cuenta.mp4"
  }
 ]

@@ -276,5 +276,17 @@
     "paleta": "oceano",
     "melodia": "jingle_bells",
     "fondo": "carbon"
+  },
+  {
+    "fecha": "2026-12-01",
+    "slug": "satisfy-2026-12-01-pinzas-caramelo",
+    "mecanismo": "pinzas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-01-pinzas-caramelo/satisfy-2026-12-01-pinzas-caramelo.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "paleta": "caramelo",
+    "escala": "re_menor",
+    "pinzas": 2,
+    "fondo": "abismo"
   }
 ]
