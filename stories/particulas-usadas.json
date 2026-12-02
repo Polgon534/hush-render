@@ -288,5 +288,28 @@
     "escala": "re_menor",
     "pinzas": 2,
     "fondo": "abismo"
+  },
+  {
+    "fecha": "2026-12-02",
+    "slug": "satisfy-2026-12-02-anillos-atardecer",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-02-anillos-atardecer/satisfy-2026-12-02-anillos-atardecer.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "paleta": "atardecer",
+    "melodia": "rey_montana",
+    "fondo": "bosque"
+  },
+  {
+    "fecha": "2026-12-02",
+    "slug": "satisfy-2026-12-02-pinzas-caramelo",
+    "mecanismo": "pinzas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-02-pinzas-caramelo/satisfy-2026-12-02-pinzas-caramelo.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "caramelo",
+    "escala": "do_mayor",
+    "pinzas": 2,
+    "fondo": "tinta"
   }
 ]
