@@ -36,10 +36,17 @@ def hecho(fecha: dt.date, turno: int) -> str | None:
     return None
 
 
+QUEDATE = ("Quédate mirando 20 segundos… y alucinarás 🤯", "Mira esto 20 segundos sin parpadear 👀",
+           "No podrás dejar de mirarlo 😵‍💫", "Lo más satisfactorio que verás hoy ✨", "Aguanta 20 segundos mirando esto 🌀",
+           "Esto te va a relajar en 20 segundos 😮‍💨")
+
+
 def estilo_de(fecha: dt.date, turno: int) -> str:
     """2 al día de 3 estilos, rotando: (pinzas, notas) · (anillos, pinzas) · (notas, anillos)… cada estilo 2 de cada 3 días"""
-    pares = [("notas", "anillos"), ("pinzas", "notas"), ("anillos", "pinzas")]
-    return pares[fecha.toordinal() % 3][0 if turno == 1 else 1]
+    # (Pol 04-12) vídeo 1 = el ELABORADO (la cancioncita o las bolitas que se multiplican), vídeo 2 = «quédate
+    # mirando 20 segundos» (el más hipnótico del día). Nunca el mismo estilo dos días seguidos en el mismo turno.
+    pares = [("notas", "anillos"), ("pinzas", "anillos"), ("notas", "pinzas"), ("pinzas", "anillos")]
+    return pares[fecha.toordinal() % 4][0 if turno == 1 else 1]
 
 
 def _apunta(M, d: dict, mp4: str, turno: int) -> None:
@@ -109,7 +116,12 @@ def diario(simular=False, log=print, fecha: dt.date | None = None) -> int:
         _, _, d, M, pl = r
         from .final import organiza
         fin = organiza(PF.CANAL, d["slug"], mp4, prefijo=f"{d['slug']}_")
-        (fin / "publicacion.txt").write_text(M.publicacion(d, pl), encoding="utf-8")
+        pub = M.publicacion(d, pl)
+        if turno == 2:                              # (Pol 04-12) el 2.º del día: «quédate mirando… y alucinarás»
+            import random as _r
+            t2 = _r.Random(d["slug"]).choice(QUEDATE)
+            pub = t2 + pub[pub.index("\n"):] if "\n" in pub else t2
+        (fin / "publicacion.txt").write_text(pub, encoding="utf-8")
         _apunta(M, d, str(fin / f"{d['slug']}.mp4"), turno)
         log(f"  >> OK: {fin / (d['slug'] + '.mp4')}")
     PF._limpia(hoy)

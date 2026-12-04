@@ -21,7 +21,7 @@ from shorts import interactivo  # noqa: E402
 from shorts import particulas as PF  # noqa: E402
 from shorts import satisfy2  # noqa: E402
 
-CANALES_INTERACTIVO = ("skin", "football", "history", "satisfy")   # (Pol 26-11) sin quiz: ilusiones y retos de atención
+CANALES_INTERACTIVO = ("skin", "football", "history")   # (Pol 04-12) Satisfy ya no lleva reto: 2 Satisfy y punto
 
 
 def _copia(carpeta: Path, prefijo: str, sal: Path) -> int:
