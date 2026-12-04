@@ -311,5 +311,16 @@
     "escala": "do_mayor",
     "pinzas": 2,
     "fondo": "tinta"
+  },
+  {
+    "fecha": "2026-12-04",
+    "slug": "satisfy-2026-12-04-notas-frere-jacques",
+    "mecanismo": "notas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-04-notas-frere-jacques/satisfy-2026-12-04-notas-frere-jacques.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "fuego",
+    "melodia": "frere_jacques",
+    "fondo": "gris"
   }
 ]
