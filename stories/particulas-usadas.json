@@ -322,5 +322,28 @@
     "paleta": "fuego",
     "melodia": "frere_jacques",
     "fondo": "gris"
+  },
+  {
+    "fecha": "2026-12-05",
+    "slug": "satisfy-2026-12-05-pinzas-neon",
+    "mecanismo": "pinzas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-05-pinzas-neon/satisfy-2026-12-05-pinzas-neon.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "paleta": "neon",
+    "escala": "mi_menor",
+    "pinzas": 2,
+    "fondo": "carbon"
+  },
+  {
+    "fecha": "2026-12-05",
+    "slug": "satisfy-2026-12-05-anillos-fuego",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-05-anillos-fuego/satisfy-2026-12-05-anillos-fuego.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "fuego",
+    "melodia": "himno_alegria",
+    "fondo": "carbon"
   }
 ]
