@@ -239,7 +239,7 @@ def revisa(d: dict, pl: dict, ev: list[dict], mix: np.ndarray) -> list[str]:
         f.append("el primer choque tarda")
     if max(np.diff(gs)) > 2.2:
         f.append("hay un hueco largo sin choques")
-    if not 25 <= pl["segundos"] <= 60:
+    if not 20 <= pl["segundos"] <= 60:          # (05-12) el recorte del final deja canciones cortas en ~23 s: valen
         f.append(f"dura {pl['segundos']} s")
     return f
 

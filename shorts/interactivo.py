@@ -242,7 +242,7 @@ def _plan_reto(d: dict, pl: dict) -> None:
         pl["levanta"] = [2.6, 3.5]
         pl["pregunta"] = [round(t + 0.3, 3), round(t + 5.3, 3)]
         pl["revela"] = [round(t + 5.3, 3), round(t + 7.0, 3)]
-        pl["segundos"] = round(t + 9.6, 3)
+        pl["segundos"] = max(round(t + 9.6, 3), 21.0)      # (05-12) nunca por debajo de 20 s (se tiraba el vídeo)
     else:
         obj, tra = _obj(d, "objeto"), _obj(d, "trampa")
         pl.update(objetivo=obj, trampa=tra, total=d["total"], titulo1="¿CUÁNTOS", titulo2=f"{O['n2']} VAS A VER?",
