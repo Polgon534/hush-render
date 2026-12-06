@@ -345,5 +345,27 @@
     "paleta": "fuego",
     "melodia": "himno_alegria",
     "fondo": "carbon"
+  },
+  {
+    "fecha": "2026-12-06",
+    "slug": "satisfy-2026-12-06-notas-cucaracha",
+    "mecanismo": "notas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-06-notas-cucaracha/satisfy-2026-12-06-notas-cucaracha.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "paleta": "dulce",
+    "melodia": "cucaracha",
+    "fondo": "salvia"
+  },
+  {
+    "fecha": "2026-12-06",
+    "slug": "satisfy-2026-12-06-anillos-galaxia",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-06-anillos-galaxia/satisfy-2026-12-06-anillos-galaxia.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "galaxia",
+    "melodia": "frere_jacques",
+    "fondo": "vino"
   }
 ]
