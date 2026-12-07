@@ -367,5 +367,28 @@
     "paleta": "galaxia",
     "melodia": "frere_jacques",
     "fondo": "vino"
+  },
+  {
+    "fecha": "2026-12-07",
+    "slug": "satisfy-2026-12-07-pinzas-joyas",
+    "mecanismo": "pinzas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-07-pinzas-joyas/satisfy-2026-12-07-pinzas-joyas.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "paleta": "joyas",
+    "escala": "fa_mayor",
+    "pinzas": 2,
+    "fondo": "bosque"
+  },
+  {
+    "fecha": "2026-12-07",
+    "slug": "satisfy-2026-12-07-anillos-menta",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-07-anillos-menta/satisfy-2026-12-07-anillos-menta.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "menta",
+    "melodia": "nana_brahms",
+    "fondo": "carbon"
   }
 ]
