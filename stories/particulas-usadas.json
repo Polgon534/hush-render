@@ -390,5 +390,16 @@
     "paleta": "menta",
     "melodia": "nana_brahms",
     "fondo": "carbon"
+  },
+  {
+    "fecha": "2026-12-08",
+    "slug": "satisfy-2026-12-08-notas-himno-alegria",
+    "mecanismo": "notas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-08-notas-himno-alegria/satisfy-2026-12-08-notas-himno-alegria.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "paleta": "hielo",
+    "melodia": "himno_alegria",
+    "fondo": "azul"
   }
 ]
