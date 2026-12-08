@@ -39,7 +39,10 @@ SEG, FPS = 30.0, 30
 MARCAS = {"skin": "Hush Skin Lab", "football": "Hush Football Lab", "history": "Hush History Lab", "satisfy": "Hush Satisfy Lab"}
 CARPETA = {"skin": "skin", "football": "football", "history": "history", "satisfy": "satisfy"}
 # (Pol 26-11) sin quiz: retos de atención con la misma psicología que «mira el punto» (orden + promesa + respuesta al final)
-TIPOS_RETO = {"football": ["sigue", "cuenta", "encuentra"], "history": ["sigue", "cuenta", "encuentra"], "satisfy": ["sigue", "cuenta"]}
+TIPOS_RETO = {"football": ["sigue", "cuenta", "encuentra", "memoria"], "history": ["sigue", "cuenta", "encuentra", "memoria"],
+              "satisfy": ["sigue", "cuenta"]}       # (Pol 08-12) + «memoria»: más ideas de vídeo
+COLORES_MEM = [("ROJO", "#ff3b5c"), ("AZUL", "#3b7bff"), ("VERDE", "#2ecc71"), ("AMARILLO", "#ffd23f"),
+               ("ROSA", "#ff5fb4"), ("NARANJA", "#ff8c2a"), ("LILA", "#a06bff"), ("CIAN", "#33e1ff")]
 OBJ = {"football": dict(objeto="balon", trampa="basket", n1="EL BALÓN", n2="BALONES", trampa_n="balones de baloncesto"),
        "history": dict(objeto="oro", trampa="plata", n1="LA MONEDA", n2="MONEDAS DE ORO", trampa_n="monedas de plata"),
        "satisfy": dict(objeto="color", trampa="color2", n1="LA BOLA", n2="BOLAS", trampa_n="bolas del otro color")}
@@ -137,6 +140,19 @@ def disenar(fecha: dt.date, canal: str, overrides: dict | None = None) -> dict:
         elif d["tipo"] == "cuenta":
             d["total"] = rng.randint(9, 16)
             d["trampas"] = rng.randint(7, 12)
+        elif d["tipo"] == "memoria":
+            rondas = []
+            for cols, ncol in ((3, 5), (4, 6)):
+                pal = rng.sample(COLORES_MEM, ncol)
+                n = cols * cols
+                cs = [pal[k % ncol][1] for k in range(n)]
+                rng.shuffle(cs)
+                i = rng.randrange(n)
+                otros = [c for _, c in pal if c != cs[i]]
+                ops = rng.sample(otros, 2) + [cs[i]]
+                rng.shuffle(ops)
+                rondas.append(dict(cols=cols, filas=cols, colores=cs, i=i, opciones=ops, correcta=ops.index(cs[i])))
+            d["rondas_mem"] = rondas
         else:
             pares = [("O", "Q"), ("8", "B"), ("N", "M"), ("E", "F"), ("6", "9"), ("V", "U"), ("P", "R"), ("C", "G")]
             r1, r2 = rng.sample(pares, 2)
@@ -242,7 +258,7 @@ def _plan_reto(d: dict, pl: dict) -> None:
         pl["levanta"] = [2.6, 3.5]
         pl["pregunta"] = [round(t + 0.3, 3), round(t + 5.3, 3)]
         pl["revela"] = [round(t + 5.3, 3), round(t + 7.0, 3)]
-        pl["segundos"] = max(round(t + 9.6, 3), 21.0)      # (05-12) nunca por debajo de 20 s (se tiraba el vídeo)
+        pl["segundos"] = max(round(t + 9.6, 3), 21.0)      # (05-12) nunca por debajo de 20 s
     else:
         obj, tra = _obj(d, "objeto"), _obj(d, "trampa")
         pl.update(objetivo=obj, trampa=tra, total=d["total"], titulo1="¿CUÁNTOS", titulo2=f"{O['n2']} VAS A VER?",
@@ -280,6 +296,10 @@ def _plan_reto(d: dict, pl: dict) -> None:
 
 def plan(d: dict) -> dict:
     pl = dict(tipo=d["tipo"], canal=d["canal"], segundos=SEG, fps=FPS, marca_canal=d["marca"], semilla=d["semilla"])
+    from .estilo_dia import escenario       # (Pol 08-12) escenario, tapas, colores y letra distintos cada día
+    lk = escenario(dt.date.fromisoformat(d["fecha"]), d["canal"])
+    if lk:
+        pl["look"] = lk
     for k in ("figura", "cuenta", "n_manchas", "paleta", "color", "rondas", "tema", "palabras"):
         if k in d:
             pl[k] = d[k]
@@ -298,6 +318,17 @@ def plan(d: dict) -> dict:
         pl["outro"] = [round(t, 3), pl["segundos"]]
     elif d["tipo"] in ("sigue", "cuenta"):
         _plan_reto(d, pl)
+    elif d["tipo"] == "memoria":            # (Pol 08-12) ronda 1 (3x3, 5 s) y ronda 2 (4x4, 6 s)
+        t, rondas = 2.6, []
+        for n_, r in enumerate(d["rondas_mem"], 1):
+            ver = 5.0 if r["cols"] == 3 else 6.0
+            tv = t + ver
+            rondas.append(dict(r, n=n_, t0=round(t, 3), tv=round(tv, 3), tq=round(tv + 0.7, 3), tr=round(tv + 5.7, 3),
+                               t1=round(tv + 7.9, 3)))
+            t = tv + 7.9
+        pl["rondas"] = rondas
+        pl["outro"] = [round(t, 3), round(t + 3.0, 3)]
+        pl["segundos"] = round(t + 3.0, 3)
     elif d["tipo"] == "stroop":
         pl["fases"] = [dict(t0=2.6, t1=14.0, nivel=1), dict(t0=14.6, t1=26.0, nivel=2)]
         pl["outro"] = [26.4, SEG]
@@ -343,6 +374,17 @@ def eventos(d: dict, pl: dict) -> list[dict]:
             ev.append(dict(t=a + k, tipo="tic", fuerte=(b - a - k) <= 3))
         ev.append(dict(t=pl["revela"], tipo="revela"))
         ev.append(dict(t=pl["revela"] + 1.4, tipo="final"))
+    elif d["tipo"] == "memoria":
+        ev.append(dict(t=0.05, tipo="whoosh"))
+        for r in pl["rondas"]:
+            ev.append(dict(t=r["t0"], tipo="whoosh"))
+            for k in range(1, int(r["tv"] - r["t0"] - 0.4)):
+                ev.append(dict(t=r["tv"] - k, tipo="tic", fuerte=k <= 3))
+            ev.append(dict(t=r["tv"] + 0.25, tipo="whoosh"))
+            for k in range(1, 5):
+                ev.append(dict(t=r["tq"] + k, tipo="tic", fuerte=k >= 2))
+            ev.append(dict(t=r["tr"], tipo="revela"))
+        ev.append(dict(t=pl["outro"][0], tipo="final"))
     elif d["tipo"] == "stroop":
         ev.append(dict(t=0.05, tipo="whoosh"))
         for f in pl["fases"]:
@@ -523,6 +565,11 @@ def publicacion(d: dict, pl: dict) -> str:
                           f"Test de atención: ¿cuántos {cosa} pasan?"])
         desc = (f"👀 Cuenta solo los {cosa.lower()} (no los {trampa}). Algunos pasan a la vez…\n"
                 "¿Cuántos te salen? Pon tu número en comentarios 👇")
+    elif d["tipo"] == "memoria":
+        tit = rng.choice(["Memoriza los COLORES… ¿qué había debajo?", "Test de MEMORIA: solo tienes 5 segundos",
+                          "¿Tienes memoria FOTOGRÁFICA? Compruébalo", "Casi nadie acierta las 2 rondas de MEMORIA"])
+        desc = ("🧠 Memoriza los colores antes de que se tapen y di cuál había debajo: A, B o C.\n"
+                "Ronda 1 fácil, ronda 2 difícil. ¿Cuántas has acertado? Dímelo en comentarios 👇")
     elif d["tipo"] == "encuentra" and d["canal"] != "skin":
         tit = rng.choice(["Encuentra la letra DISTINTA en 10 segundos", "Solo los de vista de LINCE encuentran las dos",
                           "¿Encuentras el carácter DISTINTO? 2 rondas"])

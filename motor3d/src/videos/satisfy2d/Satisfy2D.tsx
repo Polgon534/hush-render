@@ -21,11 +21,56 @@ const FUENTE = "'Jakarta', 'Plus Jakarta Sans', Arial, sans-serif";
 const fuentes = (() => {
   if (typeof document === "undefined") return null;
   const h = delayRender("fuentes-s2");
-  new FontFace("Jakarta", `url(${staticFile("fuentes/PlusJakartaSans-Bold.ttf")})`, { weight: "700" }).load()
-    .then((ff) => { (document as any).fonts.add(ff); continueRender(h); }).catch(() => continueRender(h));
+  const ff = [new FontFace("Jakarta", `url(${staticFile("fuentes/PlusJakartaSans-Bold.ttf")})`, { weight: "700" }),
+    new FontFace("Anton", `url(${staticFile("fuentes/Anton-Regular.ttf")})`, { weight: "700" }),   // (Pol 08-12) letras variadas
+    new FontFace("Playfair", `url(${staticFile("fuentes/PlayfairDisplay-Bold.ttf")})`, { weight: "700" })];
+  Promise.all(ff.map((x) => x.load().then((y) => (document as any).fonts.add(y)).catch(() => null)))
+    .then(() => continueRender(h)).catch(() => continueRender(h));
   return h;
 })();
 void fuentes;
+
+// ======================================================================== LOOK (Pol 08-12: «más variedad de colores y
+// formas»). shorts/variedad.py elige cada día fondo, forma de bola, aro, metal de las pinzas y letra. Sin look → como antes.
+const letraDe = (P: any) => (P.look ? `'${P.look.letra}', ${FUENTE}` : FUENTE);
+const tintaDe = (P: any, a = 1) => (P.look?.claro ? `rgba(20,20,28,${a})` : `rgba(255,255,255,${a})`);
+function pintaFondo(g: CanvasRenderingContext2D, P: any, porDefecto: string): void {
+  const F = P.look?.fondo;
+  if (!F) { g.fillStyle = P.fondo || porDefecto; g.fillRect(0, 0, W, H); return; }
+  if (F.tipo === "degradado") {
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, F.c1); gr.addColorStop(1, F.c2); g.fillStyle = gr;
+  } else if (F.tipo === "radial") {
+    const gr = g.createRadialGradient(CX, 960, 60, CX, 960, 1250); gr.addColorStop(0, F.c1); gr.addColorStop(1, F.c2); g.fillStyle = gr;
+  } else g.fillStyle = F.c1;
+  g.fillRect(0, 0, W, H);
+  g.save();
+  if (F.tipo === "puntos") {
+    g.fillStyle = F.c2;
+    for (let y = 30; y < H; y += 60) for (let x = (y / 60) % 2 ? 60 : 30; x < W; x += 60) { g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill(); }
+  } else if (F.tipo === "rejilla") {
+    g.strokeStyle = F.c2; g.lineWidth = 2;
+    for (let x = 0; x <= W; x += 90) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    for (let y = 0; y <= H; y += 90) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  } else if (F.tipo === "estrellas") {
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, F.c1); gr.addColorStop(1, F.c2); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 260; i++) {
+      const x = (i * 397.3) % W, y = (i * 733.7 + (i % 7) * 91) % H, r = 0.8 + ((i * 13) % 10) / 7;
+      g.fillStyle = `rgba(255,255,255,${0.25 + ((i * 29) % 10) / 16})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  } else if (F.tipo === "liso" && F.claro) {                 // papel: grano muy suave
+    g.fillStyle = "rgba(0,0,0,0.025)";
+    for (let i = 0; i < 900; i++) g.fillRect((i * 571.1) % W, (i * 311.9) % H, 3, 3);
+  }
+  g.restore();
+}
+function formaBola(g: CanvasRenderingContext2D, forma: string, o: number, r: number): void {
+  g.beginPath();
+  if (forma === "cuadrado") { const q = r * 0.86, k = r * 0.28; (g as any).roundRect(o - q, o - q, 2 * q, 2 * q, k); }
+  else if (forma === "rombo") { g.moveTo(o, o - r); g.lineTo(o + r * 0.8, o); g.lineTo(o, o + r); g.lineTo(o - r * 0.8, o); g.closePath(); }
+  else if (forma === "hexagono") { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; g.lineTo(o + Math.cos(a) * r, o + Math.sin(a) * r); } g.closePath(); }
+  else if (forma === "estrella") { for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.48 : r * 1.05; g.lineTo(o + Math.cos(a) * rr, o + Math.sin(a) * rr); } g.closePath(); }
+  else g.arc(o, o, r, 0, Math.PI * 2);
+}
 
 const ease = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
 const wrap = (a: number) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
@@ -42,8 +87,8 @@ function cierre(P: any, t: number, t0: number) {
   return 0;
 }
 
-function brazos(P: any, k: number, s: number): [number, number][][] {
-  const th = P.angulos[k], ux = Math.cos(th), uy = Math.sin(th), nx = -uy, ny = ux;
+function brazos(P: any, k: number, s: number, t = 0): [number, number][][] {
+  const th = P.angulos[k] + (P.giro || 0) * t, ux = Math.cos(th), uy = Math.sin(th), nx = -uy, ny = ux;
   const px = ux * (P.R - 0.005), py = uy * (P.R - 0.005), a = P.brazo, b = P.brazo;
   const al = ((48 * Math.PI) / 180) * (1 - 0.82 * s), a2 = al * s + ((16 * Math.PI) / 180) * s * s * s;   // (Pol 24-11) se cierra del todo y las puntas se cruzan
   const out: [number, number][][] = [];
@@ -55,9 +100,25 @@ function brazos(P: any, k: number, s: number): [number, number][][] {
   return out;
 }
 
-function sprites(colores: string[], radio: number): HTMLCanvasElement[] {
+function sprites(colores: string[], radio: number, forma = "esfera"): HTMLCanvasElement[] {
   return colores.map((c) => {
     const cv = document.createElement("canvas");
+    if (forma !== "esfera") {                               // (Pol 08-12) bolas de otras formas
+      const glow = forma === "neon" ? radio * 0.9 : 2, d2 = Math.ceil(radio * 2 + 2 * glow + 4);
+      cv.width = cv.height = d2;
+      const g2 = cv.getContext("2d")!, o2 = d2 / 2;
+      if (forma === "neon") {
+        g2.shadowColor = c; g2.shadowBlur = glow; g2.fillStyle = c; formaBola(g2, "esfera", o2, radio * 0.82); g2.fill();
+        g2.shadowBlur = 0; g2.fillStyle = "rgba(255,255,255,0.85)"; formaBola(g2, "esfera", o2, radio * 0.38); g2.fill();
+      } else if (forma === "anillo") {
+        g2.strokeStyle = c; g2.lineWidth = radio * 0.42; formaBola(g2, "esfera", o2, radio * 0.75); g2.stroke();
+      } else {
+        g2.fillStyle = c; formaBola(g2, forma === "plana" ? "esfera" : forma, o2, radio); g2.fill();
+        g2.strokeStyle = "rgba(0,0,0,0.28)"; g2.lineWidth = Math.max(1.5, radio * 0.14); g2.stroke();
+        g2.fillStyle = "rgba(255,255,255,0.35)"; formaBola(g2, forma === "plana" ? "esfera" : forma, o2 - radio * 0.18, radio * 0.32); g2.fill();
+      }
+      return cv;
+    }
     const d = Math.ceil(radio * 2 + 4);
     cv.width = cv.height = d;
     const g = cv.getContext("2d")!;
@@ -94,7 +155,7 @@ function engranaje(g: CanvasRenderingContext2D, x: number, y: number, r: number,
 
 function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: EstadoP, pos: Int16Array, inicio: number[], spr: HTMLCanvasElement[]) {
   const S = 470, CY = 960, t = f / P.fps;
-  g.fillStyle = P.fondo || "#000"; g.fillRect(0, 0, W, H);
+  pintaFondo(g, P, "#000");
   // colores: se aplican los cambios hasta f (incremental; si se va hacia atrás, desde el principio)
   if (f < est.f) { est.col.fill(0); est.k = 0; }
   while (est.k < P.recolor.length && P.recolor[est.k][0] <= f) {
@@ -104,9 +165,18 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
     est.k++;
   }
   est.f = f;
-  // aro blanco fino
-  g.strokeStyle = "rgba(255,255,255,0.92)"; g.lineWidth = 3.2;
-  g.beginPath(); g.arc(CX, CY, P.R * S, 0, Math.PI * 2); g.stroke();
+  // aro (blanco fino o, con look, el estilo del día)
+  {
+    const A = P.look?.aro || "fino", rr = P.R * S, ac = P.look?.acento || "#fff";
+    g.save(); g.strokeStyle = tintaDe(P, 0.92); g.lineWidth = 3.2;
+    if (A === "neon") { g.strokeStyle = ac; g.lineWidth = 6; g.shadowColor = ac; g.shadowBlur = 28; }
+    else if (A === "grueso") { const cg = (g as any).createConicGradient(t * 0.6, CX, CY); P.colores.forEach((c: string, i: number) => cg.addColorStop(i / P.colores.length, c)); cg.addColorStop(1, P.colores[0]); g.strokeStyle = cg; g.lineWidth = 14; }
+    else if (A === "discontinuo") { g.setLineDash([26, 18]); g.lineDashOffset = -t * 40; g.lineWidth = 5; }
+    else if (A === "puntos") { g.setLineDash([0.1, 22]); g.lineCap = "round"; g.lineWidth = 9; g.lineDashOffset = t * 30; }
+    g.beginPath(); g.arc(CX, CY, rr + (A === "grueso" ? 7 : 0), 0, Math.PI * 2); g.stroke();
+    if (A === "doble") { g.lineWidth = 2; g.globalAlpha = 0.55; g.beginPath(); g.arc(CX, CY, rr + 16, 0, Math.PI * 2); g.stroke(); }
+    g.restore();
+  }
   // bolas (claves cada 2 fotogramas, interpoladas)
   const kf = f / P.paso_claves, k0 = Math.min(Math.floor(kf), P.cuantas.length - 1), k1 = Math.min(k0 + 1, P.cuantas.length - 1);
   const u = Math.min(1, kf - k0);
@@ -169,12 +239,16 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
   }
   void rpx;
   // pinzas (por encima de las bolas, como en la referencia)
-  P.angulos.forEach((th: number, k: number) => {
+  P.angulos.forEach((th0: number, k: number) => {
+    const th = th0 + (P.giro || 0) * t;           // (Pol 08-12) pinzas que giran alrededor del aro (P.giro rad/s)
     let s = 0;
     for (const [t0, kk] of P.cierres) if (kk === k && t0 <= t) s = Math.max(s, cierre(P, t, t0));
-    const br = brazos(P, k, s);
+    const br = brazos(P, k, s, t);
     g.lineCap = "round"; g.lineJoin = "round";
-    for (const [w, c] of [[0.034 * S, "#5c6168"], [0.024 * S, "#a9aeb5"]] as [number, string][]) {
+    const mc = P.look?.metal_c || ["#5c6168", "#a9aeb5"], neonP = P.look?.metal === "neon";
+    const capas: [number, string][] = neonP ? [[0.03 * S, P.look.acento], [0.012 * S, "#ffffff"]] : [[0.034 * S, mc[0]], [0.024 * S, mc[1]]];
+    if (neonP) { g.save(); g.shadowColor = P.look.acento; g.shadowBlur = 24; }
+    for (const [w, c] of capas) {
       g.strokeStyle = c; g.lineWidth = w;
       for (const tramo of br) {
         g.beginPath();
@@ -182,6 +256,7 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
         g.stroke();
       }
     }
+    if (neonP) g.restore();
     const gx = CX + Math.cos(th) * (P.R + 0.02) * S, gy = CY - Math.sin(th) * (P.R + 0.02) * S;
     engranaje(g, gx, gy, 0.045 * S, s * 1.4 + k);
   });
@@ -190,11 +265,13 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
 // ======================================================================== ANILLOS (Pol 23-11: con gravedad; la bola SALE
 // de verdad por el hueco y, si los huecos coinciden, atraviesa varios anillos seguidos; anillos fijos, plano fijo)
 function pintaAnillos(g: CanvasRenderingContext2D, P: any, f: number) {
-  const S = 480, CY = 1010, t = f / P.fps;
-  g.fillStyle = P.fondo || "#0d0913"; g.fillRect(0, 0, W, H);
+  const S = 480, CY = 1010, t = f / P.fps, LZ = P.look?.claro ? -22 : 0;   // en fondo claro, anillos más oscuros
+  pintaFondo(g, P, "#0d0913");
+  if (!P.look?.claro) {
   const vg = g.createRadialGradient(CX, CY, 100, CX, CY, 1100);
   vg.addColorStop(0, P.halo || "rgba(60,30,90,0.35)"); vg.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  }
   const rot = P.t_rotura as number[];
   let k = 0;
   while (k < rot.length && rot[k] <= t + 1 / P.fps) k++;   // como la simulación: posición del final del fotograma
@@ -206,7 +283,7 @@ function pintaAnillos(g: CanvasRenderingContext2D, P: any, f: number) {
     const rr = P.radios[j] * S;
     const hueco = P.g0[j] + P.om[j] * t;
     const cg = (g as any).createConicGradient(0, CX, CY);
-    for (let q = 0; q <= 8; q++) cg.addColorStop(q / 8, `hsla(${tono((q / 8) * Math.PI * 2)}, 80%, ${64 + 8 * Math.sin(j * 0.9)}%, 0.95)`);
+    for (let q = 0; q <= 8; q++) cg.addColorStop(q / 8, `hsla(${tono((q / 8) * Math.PI * 2)}, 80%, ${64 + LZ + 8 * Math.sin(j * 0.9)}%, 0.95)`);
     const gw = P.grosor || 3; g.strokeStyle = cg; g.lineWidth = j === k ? gw * 1.4 : gw; g.lineCap = "round";
     if (j === k) { g.save(); g.shadowColor = `hsla(${tono(j)}, 90%, 70%, 0.9)`; g.shadowBlur = 14; }
     g.beginPath();
@@ -225,7 +302,7 @@ function pintaAnillos(g: CanvasRenderingContext2D, P: any, f: number) {
       const vx = Math.cos(a0) * 0.55, vy = Math.sin(a0) * 0.55 + 0.6;
       const x = Math.cos(a0) * rr + vx * e, y = Math.sin(a0) * rr + vy * e - 0.5 * P.g * 0.6 * e * e;
       g.save(); g.translate(CX + x * S, CY - y * S); g.rotate(-a0 + e * (q % 2 ? 4 : -4));
-      g.strokeStyle = `hsla(${tono(a0)}, 90%, 72%, ${Math.max(0, 1 - e / 1.1)})`; g.lineWidth = 3.4;
+      g.strokeStyle = `hsla(${tono(a0)}, 90%, ${72 + LZ}%, ${Math.max(0, 1 - e / 1.1)})`; g.lineWidth = 3.4;
       g.beginPath(); g.arc(-Math.cos(0) * rr * S, 0, rr * S, -da, da); g.stroke(); g.restore();
     }
     // destello en el punto por donde ha salido
@@ -240,17 +317,17 @@ function pintaAnillos(g: CanvasRenderingContext2D, P: any, f: number) {
   const quedan = P.total - k;
   const pulso = k ? Math.max(0, 1 - (t - rot[k - 1]) / 0.3) : 0;
   g.save(); g.translate(CX, 300); const es = 1 + 0.18 * pulso; g.scale(es, es);
-  g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = P.look ? P.look.tinta : "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
   g.shadowColor = `hsla(${tono(k * 0.7)}, 90%, 65%, ${0.5 + 0.5 * pulso})`; g.shadowBlur = 25 + 25 * pulso;
-  g.font = `700 150px ${FUENTE}`; g.fillText(String(quedan), 0, 0); g.restore();
+  g.font = `700 150px ${letraDe(P)}`; g.fillText(String(quedan), 0, 0); g.restore();
   // la bola con estela (si ya se ha escapado, sigue cayendo hasta salir de la pantalla)
   const tr = P.tray as number[];
   for (let q = 12; q >= 1; q--) {
     const ff = Math.max(0, f - q);
-    g.fillStyle = `rgba(255,255,255,${0.3 * (1 - q / 13)})`;
+    g.fillStyle = tintaDe(P, 0.3 * (1 - q / 13));
     g.beginPath(); g.arc(CX + tr[2 * ff] * S, CY - tr[2 * ff + 1] * S, P.rb * S * (1 - q / 16), 0, Math.PI * 2); g.fill();
   }
-  g.save(); g.shadowColor = "rgba(255,255,255,0.95)"; g.shadowBlur = 20; g.fillStyle = "#fff";
+  g.save(); g.shadowColor = P.look ? P.look.acento : "rgba(255,255,255,0.95)"; g.shadowBlur = 20; g.fillStyle = P.look ? P.look.tinta : "#fff";
   g.beginPath(); g.arc(CX + tr[2 * f] * S, CY - tr[2 * f + 1] * S, P.rb * S, 0, Math.PI * 2); g.fill(); g.restore();
 }
 
@@ -269,7 +346,7 @@ function pintaNotas(g: CanvasRenderingContext2D, P: any, f: number) {
   let cx = 0, cy = 0; const N = 8;
   for (let k = 0; k < N; k++) { const [x, y] = posNotas(P, Math.max(0, t - (k * 0.7) / N)); cx += x / N; cy += y / N; }
   const SX = (x: number) => 540 + (x - cx), SY = (y: number) => 930 - (y - cy);
-  g.fillStyle = P.fondo || "#77777e"; g.fillRect(0, 0, W, H);
+  if (P.look?.claro || P.look?.fondo?.tipo === "degradado") pintaFondo(g, P, "#77777e"); else { g.fillStyle = P.fondo || "#77777e"; g.fillRect(0, 0, W, H); }
   // textura sutil del bloque
   g.fillStyle = "rgba(0,0,0,0.05)";
   for (let k = 0; k < 40; k++) { const gx = ((k * 211 - cx * 0.5) % 1300 + 1300) % 1300 - 100, gy = ((k * 383 + cy * 0.5) % 2100 + 2100) % 2100 - 100; g.fillRect(gx, gy, 180, 120); }
@@ -351,7 +428,7 @@ const Lienzo: React.FC<{ plan: any }> = ({ plan }) => {
     const inicio: number[] = [];
     let o = 0;
     for (const c of plan.cuantas) { inicio.push(o); o += 2 * c; }
-    return { pos, inicio, spr: sprites(plan.colores, plan.r * 470), est: { f: -1, k: 0, col: new Int16Array(plan.max_bolas + 8) } as EstadoP };
+    return { pos, inicio, spr: sprites(plan.colores, plan.r * 470, plan.look?.bola || "esfera"), est: { f: -1, k: 0, col: new Int16Array(plan.max_bolas + 8) } as EstadoP };
   }, [plan]);
   useLayoutEffect(() => {
     const g = ref.current?.getContext("2d");
@@ -360,8 +437,8 @@ const Lienzo: React.FC<{ plan: any }> = ({ plan }) => {
     else if (plan.estilo === "notas") pintaNotas(g, plan, f);
     else pintaAnillos(g, plan, f);
     // marca de agua (como en los demás vídeos del canal)
-    g.font = `700 32px ${FUENTE}`; g.textAlign = "left"; g.textBaseline = "top";
-    g.fillStyle = "rgba(255,255,255,0.45)"; g.fillText(plan.marca || "Hush Satisfy Lab", 1080 * 0.03, 1920 * 0.042 - 16);
+    g.font = `700 32px ${letraDe(plan)}`; g.textAlign = "left"; g.textBaseline = "top";
+    g.fillStyle = tintaDe(plan, 0.45); g.fillText(plan.marca || "Hush Satisfy Lab", 1080 * 0.03, 1920 * 0.042 - 16);
   }, [f, plan, datos]);
   return <canvas ref={ref} width={W} height={H} style={{ width: W, height: H }} />;
 };

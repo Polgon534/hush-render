@@ -52,6 +52,8 @@ def estilo_de(fecha: dt.date, turno: int) -> str:
 def _apunta(M, d: dict, mp4: str, turno: int) -> None:
     hist = [h for h in PF._registro() if not ((h.get("fecha"), h.get("turno", 1)) == (d["fecha"], turno) and h.get("estilo2"))]
     fila = {"fecha": d["fecha"], "slug": d["slug"], "mecanismo": M.MECANISMO, "mp4": mp4, "turno": turno, "estilo2": True}
+    if d.get("look"):
+        fila["look"] = d["look"]["fondo"]["nombre"] + "/" + d["look"]["bola"] + "/" + d["look"]["aro"]
     for k in ("paleta", "escala", "melodia", "pinzas", "fondo"):
         if k in d:
             fila[k] = d[k]
@@ -65,6 +67,8 @@ def producir(fecha: dt.date, turno: int, simular=False, log=print, sufijo: str =
     d = M.disenar(fecha, None, _registro_estilo(estilo), turno=turno)
     d["turno"] = turno
     d["slug"] += sufijo
+    from . import estilo_dia                       # (Pol 08-12) cada día otro look: fondo, forma de bolas, aro, letra…
+    d["look"] = estilo_dia.look(fecha, "satisfy", turno, estilo)
     log("\n" + "=" * 70 + f"\n  {M.NOMBRE.upper()} · {PF.MARCA} · {fecha.isoformat()} · vídeo {turno}\n" + "=" * 70)
     if simular:
         log(f"  {d['slug']} (simulación: no se ha generado nada)")
@@ -75,6 +79,7 @@ def producir(fecha: dt.date, turno: int, simular=False, log=print, sufijo: str =
             break
         log(f"  (intento {intento + 1}: {'; '.join(fallos)[:160]} → otra semilla)")
         d["semilla"] = int(d.get("semilla", 1)) + 7919
+        d["_intento"] = intento + 1                # (Pol 08-12) los controles «de gusto» se relajan tras 5 intentos
         pl, fallos = SB.preparar(M, d, log)
     if fallos:
         for f in fallos:

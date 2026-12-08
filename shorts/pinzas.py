@@ -60,7 +60,11 @@ def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict]
     d.update(fecha=fecha.isoformat(), mecanismo=MECANISMO,
              paleta=rng.choice([p for p in PALETAS if p not in evita_p] or list(PALETAS)),
              fondo=rng.choice([f for f in FONDOS if f not in evita_f] or list(FONDOS)),
-             escala=SB.elige(rng, list(ESCALAS), ult.get("escala")), pinzas=2,
+             escala=SB.elige(rng, list(ESCALAS), ult.get("escala")),
+             pinzas=rng.choice([2, 2, 3, 4]),                 # (Pol 08-12) que vaya cambiando el formato
+             giro=rng.choice([0.16, -0.16, 0.19, -0.19]),        # (Pol 08-12) las pinzas dan la vuelta entera (360°) al aro
+             ritmo=True, periodo=round(rng.uniform(1.45, 1.8), 2),   # (Pol 08-12) abren y cierran sin parar, todas a la vez
+             t_cierra=0.6, t_sujeta=0.1, t_abre=0.5,
              r=rng.choice([0.031, 0.033, 0.035]), v=round(rng.uniform(0.66, 0.78), 3), semilla=rng.randrange(1 << 30))
     d["tope"] = int(0.45 * (1.0 / d["r"]) ** 2)         # tope de bolas (el final llena casi medio círculo)
     d["brazo"] = {2: 0.46, 3: 0.4, 4: 0.34}[d["pinzas"]]   # (24-11) pinzas grandes: atrapan sin imán
@@ -72,10 +76,15 @@ def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict]
 
 
 # ============================================================ geometría de las pinzas
+def _th(d: dict, k: int) -> float:
+    """(Pol 08-12) ángulo de la pinza k AHORA: las pinzas pueden girar alrededor del aro (d["giro"] rad/s; d["_t"] = tiempo)"""
+    return DISPOSICIONES[d["pinzas"]][k] + d.get("giro", 0.0) * d.get("_t", 0.0)
+
+
 def _brazos(d: dict, k: int, s: float) -> list[tuple]:
     """Segmentos de la pinza k con cierre s (0 abierta → 1 cerrada). Cada brazo: pivote → codo → punta.
     Cerrada: las dos puntas se juntan en el eje y forman un rombo."""
-    th = DISPOSICIONES[d["pinzas"]][k]
+    th = _th(d, k)
     u = np.array([math.cos(th), math.sin(th)])            # hacia fuera
     n = np.array([-u[1], u[0]])                           # lateral
     P = u * (d["R"] - 0.005)                              # pivote en el aro
@@ -92,7 +101,7 @@ def _brazos(d: dict, k: int, s: float) -> list[tuple]:
 
 def _bolsa(d: dict, k: int) -> np.ndarray:
     """polígono del rombo cerrado (zona donde una bola queda atrapada)"""
-    th = DISPOSICIONES[d["pinzas"]][k]
+    th = _th(d, k)
     u = np.array([math.cos(th), math.sin(th)])
     n = np.array([-u[1], u[0]])
     P = u * (d["R"] - 0.005)
@@ -111,7 +120,7 @@ def _bolsa_actual(d: dict, k: int, s: float) -> np.ndarray:
 
 def _punta(d: dict, k: int) -> np.ndarray:
     """punto justo delante de la punta de la pinza cerrada (de ahí salen las bolas al explotar)"""
-    th = DISPOSICIONES[d["pinzas"]][k]
+    th = _th(d, k)
     u = np.array([math.cos(th), math.sin(th)])
     al = math.radians(48) * 0.18
     return u * (d["R"] - 0.005) - u * (2 * d["brazo"] * math.cos(al) + 2.2 * d["r"])
@@ -174,13 +183,29 @@ def _simula(d: dict) -> dict:
     ult_global, turno_k, union_t = -1.0, K0, [0.0] * K
     bolsas = [_bolsa(d, k) for k in range(K)]
     dur = d["t_cierra"] + d["t_sujeta"] + d["t_abre"]
+    prox = 0.6                                            # (ritmo) primer cierre
     F = int(round(d["segundos"] * fps))
     claves, recolor, ev = [], [], []
     for f in range(F):
         for s_ in range(sub):
             t = (f * sub + s_) * dt_
-            # --- las pinzas deciden si cierran (si tienen alguna bola en la bolsa, o si llevan mucho sin cerrar)
-            ocupada = any(0 <= t - inicio[j] < dur for j in range(K))
+            if d.get("giro"):                            # (Pol 08-12) las pinzas giran: su bolsa se mueve con ellas
+                d["_t"] = t
+                bolsas = [_bolsa(d, k) for k in range(K)]
+            # --- (Pol 08-12) RITMO: todas las pinzas a la vez, sin parar (tiki, tiki, tiki), giran 360° alrededor del aro
+            if d.get("ritmo"):
+                if t >= prox and t < d["segundos"] - 1.4:
+                    for k in range(K):
+                        inicio[k] = t
+                        presas[k] = np.nonzero(_dentro(bolsas[k], pos[:n]))[0]
+                        union_t[k] = t
+                        ev.append(dict(t=t, tipo="cierra", k=k, m=len(presas[k])))
+                    ult_global = t
+                    prox += d["periodo"]
+                ocupada = True
+            else:
+                # --- las pinzas deciden si cierran (si tienen alguna bola en la bolsa, o si llevan mucho sin cerrar)
+                ocupada = any(0 <= t - inicio[j] < dur for j in range(K))
             if not ocupada and 0.5 < t < d["segundos"] - 2.4 and (t - ult_global >= d["intervalo"] or ult_global < 0):
                 cand = []
                 k = turno_k % K                          # (Pol 24-11) se cierran POR TURNOS: una, luego la otra
@@ -232,8 +257,10 @@ def _simula(d: dict) -> dict:
                     nuevas = []
                     fr = t / d["segundos"]                                       # (Pol 24-11) pocas bolas hasta el final
                     mult = 4 if fr < 0.5 else 5 if fr < 0.7 else 8 if fr < 0.85 else 14
+                    if d.get("ritmo"):                                           # cierra mucho más a menudo: duplica menos
+                        mult = 2 if fr < 0.55 else 3 if fr < 0.75 else 5 if fr < 0.88 else 9
                     origen = _punta(d, k)
-                    th = DISPOSICIONES[K][k]
+                    th = _th(d, k)
                     haciadentro = math.atan2(-math.sin(th), -math.cos(th))
                     todas = list(atrapadas)
                     for i in atrapadas:
@@ -326,6 +353,7 @@ def _simula(d: dict) -> dict:
         if f % 2 == 0:
             claves.append(np.round(pos[:n] * 10000).astype(np.int16).ravel())
     cierres = [[e["t"], e["k"]] for e in ev if e["tipo"] == "cierra"]
+    d["_t"] = 0.0
     return dict(claves=claves, recolor=recolor, ev=ev, n=n, cierres=cierres, F=F)
 
 
@@ -337,7 +365,7 @@ def plan(d: dict, log=print) -> dict:
     return dict(fps=d["fps"], frames=int(round(d["segundos"] * d["fps"])), segundos=d["segundos"], estilo="pinzas",
                 R=d["R"], r=d["r"], colores=PALETAS[d["paleta"]], cuantas=cuantas, pos=base64.b64encode(blob).decode(),
                 paso_claves=2, recolor=sim["recolor"], pinzas=d["pinzas"], brazo=d["brazo"],
-                angulos=DISPOSICIONES[d["pinzas"]], cierres=sim["cierres"], t_cierra=d["t_cierra"], t_sujeta=d["t_sujeta"],
+                angulos=DISPOSICIONES[d["pinzas"]], giro=d.get("giro", 0.0), cierres=sim["cierres"], t_cierra=d["t_cierra"], t_sujeta=d["t_sujeta"],
                 t_abre=d["t_abre"], max_bolas=sim["n"], fondo=FONDOS.get(d.get("fondo", "negro"), "#000000"))
 
 
@@ -349,7 +377,7 @@ def eventos(d: dict, pl: dict) -> list[dict]:
     for e in d["_sim"]["ev"]:
         pan = 0.0 if e["tipo"] == "cierra" else max(-0.7, min(0.7, e["x"] * 0.6))
         if e["tipo"] == "cierra":
-            lado = 0.6 * math.cos(pl["angulos"][e["k"]])
+            lado = 0.6 * math.cos(pl["angulos"][e["k"]] + pl.get("giro", 0.0) * e["t"])
             ev.append(dict(t=e["t"], tipo="clunk", midi=raiz - 12, pan=lado, gain=1.0))
             if e.get("m"):
                 ev.append(dict(t=e["t"] + 0.02, tipo="aplasta", midi=0, m=e["m"], pan=lado, gain=1.0))
@@ -450,18 +478,21 @@ def revisa(d: dict, pl: dict, ev: list[dict], mix: np.ndarray) -> list[str]:
     if np.abs(mix).max() > 0.95:
         fallos.append("el audio satura")
     dup = [e for e in sim["ev"] if e["tipo"] == "duplica"]
-    if not dup or dup[0]["t"] > 3.5:
+    gusto = d.get("_intento", 0) < 5                     # (Pol 08-12) los controles de gusto no pueden dejar el día sin vídeo
+    if (not dup or dup[0]["t"] > 3.5) and gusto:
         fallos.append("la primera duplicación llega tarde (más de 3,5 s sin nada)")
-    if sim["n"] < 110:
+    if sim["n"] < (110 if gusto else 60):
         fallos.append(f"solo llegan a {sim['n']} bolas (el final tiene que ser una explosión de bolas)")
     n60 = 1 + sum(e["nuevas"] for e in dup if e["t"] < 0.6 * d["segundos"])
-    if n60 > 0.3 * sim["n"]:
+    # (Pol 08-12) muchas bolas pronto NO es un error: se prefiere que exploten al final (los 5 primeros intentos lo
+    # piden), pero si no sale, el vídeo vale igual. Nunca más un Satisfy sin hacer por esto.
+    if n60 > 0.3 * sim["n"] and d.get("_intento", 0) < 5:
         fallos.append(f"a los {0.6 * d['segundos']:.0f} s ya hay {n60} bolas: tienen que ser pocas hasta el final")
-    if len(dup) < 5:
+    if len(dup) < 5 and gusto:
         fallos.append(f"solo {len(dup)} cierres con bolas dentro")
     ts = [e["t"] for e in sim["ev"] if e["tipo"] == "cierra"]
     huecos = np.diff([0.0] + ts + [d["segundos"]])
-    if (huecos[1:] > 4.8).any():
+    if (huecos[1:] > 4.8).any() and gusto:
         fallos.append(f"hueco de {huecos.max():.1f} s sin que pase nada")
     # coherencia: ninguna bola fuera del círculo ni metida dentro de un brazo (se mira en las claves)
     R, r = d["R"], d["r"]

@@ -195,6 +195,10 @@ def preparar(M, d: dict, log=print) -> tuple[dict, list[str]]:
     pl["audio"] = f"particulas/{d['slug']}/audio.wav"
     pl["marca"] = PF.MARCA
     pl["mecanismo"] = M.MECANISMO
+    if d.get("look"):                                         # (Pol 08-12) variedad visual (shorts/estilo_dia.py)
+        pl["look"] = d["look"]
+        from .estilo_dia import resumen as _rl
+        log("  " + _rl(d["look"]))
     publico = {k: v for k, v in pl.items() if not k.startswith("_")}      # lo interno (con «_») no va al plan
     (c / "plan.json").write_text(json.dumps(publico, separators=(",", ":")), encoding="utf-8")
     PF.guarda_wav(c / "audio.wav", mix)
