@@ -401,5 +401,18 @@
     "paleta": "hielo",
     "melodia": "himno_alegria",
     "fondo": "azul"
+  },
+  {
+    "fecha": "2026-12-08",
+    "slug": "satisfy-2026-12-08-pinzas-arcoiris",
+    "mecanismo": "pinzas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-08-pinzas-arcoiris/satisfy-2026-12-08-pinzas-arcoiris.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "look": "estrellas/cuadrado/grueso",
+    "paleta": "arcoiris",
+    "escala": "la_menor",
+    "pinzas": 2,
+    "fondo": "noche"
   }
 ]
