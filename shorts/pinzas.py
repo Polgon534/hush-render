@@ -739,7 +739,7 @@ TITULOS = ("Cada vez que la pinza se cierra… se DUPLICAN 🤯", "De 1 bola a c
 
 def publicacion(d: dict, pl: dict) -> str:
     rng = random.Random(d["slug"])
-    desc = ("Empieza con una sola bola. Cada vez que una pinza se cierra con bolas dentro, se duplican y cambian de color. "
+    desc = ("Empieza con una sola bola. Las pinzas dan vueltas en sentidos contrarios: cada vez que se cruzan y atrapan bolas, explotan y se duplican. "
             "🎧 Mejor con cascos.")
     return f"{rng.choice(TITULOS)}\n\n{desc}\n\n#satisfying #asmr #oddlysatisfying #satisfyingvideo #shorts\n"
 
