@@ -2,6 +2,7 @@
 // Plano FIJO (Pol: en Satisfy, sin movimiento de cámara). El plan (public/particulas/<slug>/plan.json) dice el estilo:
 //   «pinzas»  (shorts/pinzas.py): círculo blanco, pinzas en el borde que se cierran y DUPLICAN las bolas atrapadas.
 //   «anillos» (shorts/anillos.py): anillos con hueco alrededor de un contador; la bolita los rompe uno a uno.
+//   (Pol 09-12) «aros» = los MIL anillos nuevos (shorts/anillos.py) y «fusion» = escudos que se fusionan (shorts/fusion.py).
 // Todo sale de la MISMA simulación que el audio: aquí solo se pinta.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AbsoluteFill, Audio, staticFile, useCurrentFrame, delayRender, continueRender, getInputProps } from "remotion";
@@ -419,12 +420,292 @@ function pintaNotas(g: CanvasRenderingContext2D, P: any, f: number) {
   g.restore();
 }
 
+// ======================================================================== FUSIÓN DE ESCUDOS (Pol 09-12, shorts/fusion.py)
+// Escudos que caen por un tubo a un círculo; dos iguales se juntan en el siguiente equipo hasta el FINAL.
+// pos (Int16 base64): por fotograma, por cuerpo [id, nivel, x*4, y*4, ángulo*5000, radio*8].
+type DatosF = { pos: Int16Array; ini: number[]; spr: HTMLCanvasElement[]; img: HTMLImageElement[] };
+const hashF = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+function spritesFusion(P: any, img: HTMLImageElement[]): HTMLCanvasElement[] {
+  return P.radios.map((r0: number, k: number) => {
+    const r = Math.ceil(r0 * 1.15), c = document.createElement("canvas");
+    c.width = c.height = 2 * r + 8;
+    const g = c.getContext("2d")!, o = r + 4;
+    const gr = g.createRadialGradient(o - r * 0.3, o - r * 0.35, r * 0.1, o, o, r);
+    gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.75, "#f1f1f5"); gr.addColorStop(1, "#d9d9e2");
+    g.fillStyle = gr; g.beginPath(); g.arc(o, o, r * 0.97, 0, Math.PI * 2); g.fill();
+    g.lineWidth = Math.max(3, r * 0.085); g.strokeStyle = P.bordes[k];
+    g.beginPath(); g.arc(o, o, r * 0.97 - g.lineWidth / 2, 0, Math.PI * 2); g.stroke();
+    const im = img[k];
+    if (im && im.naturalWidth) {
+      const lado = r * 1.36, esc = Math.min(lado / im.naturalWidth, lado / im.naturalHeight);
+      const w = im.naturalWidth * esc, h = im.naturalHeight * esc;
+      g.imageSmoothingQuality = "high"; g.drawImage(im, o - w / 2, o - h / 2, w, h);
+    }
+    // brillo de «bola»
+    const br = g.createLinearGradient(0, o - r, 0, o);
+    br.addColorStop(0, "rgba(255,255,255,0.35)"); br.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = br; g.beginPath(); g.ellipse(o, o - r * 0.45, r * 0.62, r * 0.36, 0, 0, Math.PI * 2); g.fill();
+    return c;
+  });
+}
+
+function pintaFusion(g: CanvasRenderingContext2D, P: any, f: number, D: DatosF) {
+  const t = f / P.fps, [cx, cy, rc] = P.centro, N = P.radios.length, r0 = P.radios[0];
+  const tf = P.t_final as number, fin = t >= tf;
+  // fondo con un halo muy suave
+  g.fillStyle = P.fondo || "#000"; g.fillRect(0, 0, W, H);
+  const hv = g.createRadialGradient(cx, cy, rc * 0.2, cx, cy, rc * 1.9);
+  hv.addColorStop(0, "rgba(255,255,255,0.05)"); hv.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = hv; g.fillRect(0, 0, W, H);
+  // nivel más alto conseguido hasta ahora
+  let maxL = 0, ultF = -1;
+  for (let i = 0; i < P.fusiones.length; i++) if (P.fusiones[i].t <= t) { maxL = Math.max(maxL, P.fusiones[i].l); ultF = i; }
+  // ---- final: rayos dorados detrás de todo
+  if (fin) {
+    const e = t - tf, fb = P.fusiones[P.fusiones.length - 1];
+    g.save(); g.translate(fb.x, fb.y); g.rotate(e * 0.5);
+    const al = Math.min(1, e / 0.4) * 0.55;
+    for (let k = 0; k < 16; k++) {
+      g.rotate((Math.PI * 2) / 16);
+      const gr = g.createLinearGradient(0, 0, 900, 0);
+      gr.addColorStop(0, `rgba(255,215,90,${al})`); gr.addColorStop(1, "rgba(255,215,90,0)");
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(900, -70); g.lineTo(900, 70); g.closePath(); g.fill();
+    }
+    g.restore();
+  }
+  // ---- el tubo y la cola de escudos que esperan
+  const tw = r0 + 12, ytop = cy - rc, yt0 = 420;
+  const cad: number[] = P.caidas;
+  let nC = 0; while (nC < cad.length && cad[nC] <= t) nC++;
+  const sig = nC < cad.length ? cad[nC] : null, prev = nC ? cad[nC - 1] : 0;
+  const baja = sig !== null ? Math.min(1, Math.max(0, (t - prev) / Math.max(0.05, Math.min(P.cada, sig - prev)))) : 0;
+  if (!fin) {
+    g.save(); g.beginPath(); g.rect(cx - tw, yt0, 2 * tw, ytop - yt0 + 4); g.clip();
+    const paso = 2 * r0 + 8;
+    for (let q = 0; q < 8; q++) {
+      const y = ytop - r0 - 6 - (q - baja + 1) * paso + paso;
+      if (y < yt0 - r0) break;
+      const s = D.spr[0]; const k = (r0 * 1.0) / (s.width / 2 - 4) * (s.width / 2);
+      g.drawImage(s, cx - k, y - k, 2 * k, 2 * k);
+    }
+    g.restore();
+  }
+  g.save();
+  g.strokeStyle = "rgba(255,255,255,0.92)"; g.lineWidth = 5; g.lineCap = "round";
+  const aTubo = Math.asin(Math.min(0.99, tw / rc));
+  g.beginPath(); g.moveTo(cx - tw, yt0); g.lineTo(cx - tw, ytop + rc - Math.cos(aTubo) * rc); g.stroke();
+  g.beginPath(); g.moveTo(cx + tw, yt0); g.lineTo(cx + tw, ytop + rc - Math.cos(aTubo) * rc); g.stroke();
+  g.restore();
+  // ---- el aro (degradado que gira)
+  const cg = (g as any).createConicGradient(t * 0.6, cx, cy);
+  const cols: string[] = P.aro;
+  cols.forEach((c, i) => cg.addColorStop(i / cols.length, c)); cg.addColorStop(1, cols[0]);
+  g.save(); g.strokeStyle = cg; g.lineWidth = 7; g.shadowColor = cols[Math.floor(t * 2) % cols.length]; g.shadowBlur = 22;
+  g.beginPath(); g.arc(cx, cy, rc + 4, -Math.PI / 2 + aTubo, -Math.PI / 2 - aTubo + Math.PI * 2); g.stroke(); g.restore();
+  // ---- los escudos
+  const n = P.cuantos[Math.min(f, P.cuantos.length - 1)], o = D.ini[Math.min(f, D.ini.length - 1)], ps = D.pos;
+  const orden: number[] = [];
+  for (let k = 0; k < n; k++) orden.push(k);
+  orden.sort((a, b) => ps[o + 6 * a + 1] - ps[o + 6 * b + 1]);
+  for (const k of orden) {
+    const b = o + 6 * k, id = ps[b], lv = ps[b + 1], x = ps[b + 2] / 4, y = ps[b + 3] / 4, a = ps[b + 4] / 5000, r = ps[b + 5] / 8;
+    if (!(r > 0.5)) continue;
+    const s = D.spr[lv], esc = r / (s.width / 2 - 4);
+    g.save(); g.translate(x, y); g.rotate(a);
+    if (lv === N - 1) { g.shadowColor = "rgba(255,210,80,0.95)"; g.shadowBlur = 40 + 20 * Math.sin(t * 6); }
+    g.drawImage(s, -s.width / 2 * esc, -s.height / 2 * esc, s.width * esc, s.height * esc);
+    g.restore();
+    void id;
+  }
+  // ---- destellos de cada fusión
+  for (let i = Math.max(0, ultF - 12); i <= ultF; i++) {
+    const F = P.fusiones[i], e = t - F.t;
+    if (e < 0 || e > 0.7) continue;
+    const r = P.radios[F.l], col = P.bordes[F.l], u = e / 0.7;
+    g.save();
+    g.globalAlpha = Math.max(0, 1 - u);
+    g.strokeStyle = col; g.lineWidth = 6 * (1 - u) + 1; g.shadowColor = col; g.shadowBlur = 20;
+    g.beginPath(); g.arc(F.x, F.y, r * (1 + 1.4 * Math.sqrt(u)), 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 3 * (1 - u);
+    g.beginPath(); g.arc(F.x, F.y, r * (1 + 0.8 * Math.sqrt(u)), 0, Math.PI * 2); g.stroke();
+    if (e < 0.12) { g.fillStyle = `rgba(255,255,255,${0.55 * (1 - e / 0.12)})`; g.beginPath(); g.arc(F.x, F.y, r * 1.1, 0, Math.PI * 2); g.fill(); }
+    for (let q = 0; q < 12; q++) {
+      const an = (q / 12) * Math.PI * 2 + hashF(i * 13 + q) * 0.5, v = r * (1.2 + 1.6 * hashF(i * 7 + q));
+      const px = F.x + Math.cos(an) * (r + v * u), py = F.y + Math.sin(an) * (r + v * u) + 260 * e * e;
+      g.fillStyle = q % 2 ? col : "#fff"; g.beginPath(); g.arc(px, py, 4.5 * (1 - u) + 1, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+  // ---- título arriba (y el grito final)
+  const fx = P.nombres[N - 1] as string, fc = P.bordes[N - 1] as string;
+  g.save(); g.textAlign = "center"; g.textBaseline = "middle";
+  if (!fin) {
+    g.font = `700 58px ${FUENTE}`; g.fillStyle = "#fff"; g.fillText("¿LLEGARÁN A FORMAR EL", cx, 205);
+    g.font = `700 118px 'Anton', ${FUENTE}`; g.lineJoin = "round";
+    g.lineWidth = 16; g.strokeStyle = fc === "#111111" ? "#444" : fc; g.shadowColor = fc === "#111111" ? "#fff" : fc; g.shadowBlur = 35;
+    g.strokeText(fx + "?", cx, 320); g.shadowBlur = 0; g.fillStyle = "#fff"; g.fillText(fx + "?", cx, 320);
+  } else {
+    const e = t - tf, s = 1 + 0.5 * Math.exp(-e * 6) * Math.cos(e * 18);
+    g.translate(cx, 310); g.scale(s, s);
+    g.font = `700 150px 'Anton', ${FUENTE}`; g.shadowColor = "rgba(255,210,80,1)"; g.shadowBlur = 50;
+    g.lineWidth = 10; g.strokeStyle = "rgba(0,0,0,0.9)"; g.strokeText("¡" + fx + "!", 0, 0);
+    g.fillStyle = "#ffd75a"; g.fillText("¡" + fx + "!", 0, 0);
+  }
+  g.restore();
+  // ---- la escalera de equipos abajo (se iluminan los que ya se han formado)
+  const yL = 1655, paso = Math.min(118, 980 / N), x0 = cx - (paso * (N - 1)) / 2, rl = Math.min(44, paso * 0.4);
+  for (let k = 0; k < N; k++) {
+    const x = x0 + k * paso, hecho = k <= maxL, s = D.spr[k], esc = rl / (s.width / 2 - 4);
+    const nuevo = ultF >= 0 && P.fusiones[ultF].l === k && t - P.fusiones[ultF].t < 0.5 ? 1 - (t - P.fusiones[ultF].t) / 0.5 : 0;
+    g.save(); g.globalAlpha = hecho ? 1 : 0.28; g.translate(x, yL); g.scale(1 + 0.35 * nuevo, 1 + 0.35 * nuevo);
+    if (nuevo > 0) { g.shadowColor = P.bordes[k]; g.shadowBlur = 30 * nuevo; }
+    g.drawImage(s, -s.width / 2 * esc, -s.height / 2 * esc, s.width * esc, s.height * esc);
+    g.restore();
+    if (k < N - 1) {
+      g.fillStyle = `rgba(255,255,255,${k < maxL ? 0.8 : 0.25})`; g.beginPath();
+      g.moveTo(x + paso / 2 - 7, yL - 9); g.lineTo(x + paso / 2 + 7, yL); g.lineTo(x + paso / 2 - 7, yL + 9); g.closePath(); g.fill();
+    }
+  }
+  // ---- final: destello y confeti
+  if (fin) {
+    const e = t - tf;
+    if (e < 0.6) { g.fillStyle = `rgba(255,245,210,${0.75 * (1 - e / 0.6) ** 2})`; g.fillRect(0, 0, W, H); }
+    const fb = P.fusiones[P.fusiones.length - 1];
+    for (let q = 0; q < 3; q++) {
+      const u = (e - q * 0.18) / 1.2;
+      if (u < 0 || u > 1) continue;
+      g.strokeStyle = `rgba(255,215,90,${1 - u})`; g.lineWidth = 10 * (1 - u) + 2;
+      g.beginPath(); g.arc(fb.x, fb.y, P.radios[N - 1] * (1 + 3.5 * u), 0, Math.PI * 2); g.stroke();
+    }
+    const confeti = ["#ffd75a", "#ffffff", fc === "#111111" ? "#cccccc" : fc, "#ff4f7a", "#4fd1ff"];
+    for (let q = 0; q < 140; q++) {
+      const x = W * hashF(q * 3.1) + Math.sin(e * 3 + q) * 30, y = -40 + (e * (380 + 420 * hashF(q * 5.7)) - 200 * hashF(q * 9.3)) ;
+      if (y < -30 || y > H + 30) continue;
+      g.save(); g.translate(x, y); g.rotate(e * (2 + 6 * hashF(q)) + q);
+      g.fillStyle = confeti[q % confeti.length]; g.fillRect(-9, -5, 18, 10); g.restore();
+    }
+  }
+}
+
+// ======================================================================== MIL ANILLOS (Pol 09-12, shorts/anillos.py)
+// Cientos de anillos finos con hueco; la bola rebota dentro del de dentro (radio fijo r0 en pantalla) y, al pasar por
+// un hueco, el anillo desaparece y todos se acercan un paso (z = índice «visual» suavizado).
+const arosGrad: Record<string, CanvasGradient[]> = {};
+function pintaAros(g: CanvasRenderingContext2D, P: any, f: number) {
+  const t = f / P.fps, CY = 1010, r0 = P.r0, sep = P.sep, fz = Math.min(f, P.z.length - 1), z = P.z[fz];
+  const rot = P.t_rotura as number[];
+  let k = 0;
+  while (k < rot.length && rot[k] <= t + 1 / P.fps) k++;
+  const tonos: number[] = P.tonos;
+  g.fillStyle = P.fondo || "#120c1b"; g.fillRect(0, 0, W, H);
+  // halo de color alrededor del disco
+  const hv = g.createRadialGradient(CX, CY, r0 * 0.8, CX, CY, 1150);
+  hv.addColorStop(0, P.halo); hv.addColorStop(0.55, P.halo.replace(/[\d.]+\)$/, "0.10)")); hv.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = hv; g.fillRect(0, 0, W, H);
+  // degradados cónicos (8 variantes de luz que se alternan por anillo); giran muy despacio
+  const clave = `${P.tonos.join(",")}|${Math.round(t * 20)}`;
+  if (!arosGrad[clave]) {
+    for (const kk of Object.keys(arosGrad)) delete arosGrad[kk];
+    arosGrad[clave] = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => {
+      const cg = (g as any).createConicGradient(t * 0.15 + q * 0.04, CX, CY);
+      tonos.forEach((h, i) => cg.addColorStop(i / tonos.length, `hsla(${h}, ${70 + q * 2}%, ${68 + (q % 4) * 4}%, 0.95)`));
+      cg.addColorStop(1, `hsla(${tonos[0]}, ${70 + q * 2}%, ${68 + (q % 4) * 4}%, 0.95)`);
+      return cg;
+    });
+  }
+  const grads = arosGrad[clave];
+  const hw = P.hw;
+  // anillos que quedan (de fuera a dentro), hasta salir de la pantalla
+  const rmax = Math.hypot(Math.max(CX, W - CX), Math.max(CY, H - CY)) + 4;
+  const jmax = Math.min(P.total - 1, k + Math.ceil((rmax - r0) / sep) + 2);
+  g.lineWidth = Math.max(1.6, sep * 0.34); g.lineCap = "butt";
+  for (let j = jmax; j > k; j--) {
+    const rr = r0 + (j - z) * sep;
+    if (rr < r0 - 0.5) continue;
+    const hc = P.base[j] + P.om[j] * t;
+    g.strokeStyle = grads[j % 8];
+    g.beginPath(); g.arc(CX, CY, rr, -(hc + hw), -(hc - hw + Math.PI * 2), true); g.stroke();
+  }
+  // el disco del contador (dentro del anillo de dentro)
+  const rIn = k < P.total ? r0 + (k - z) * sep : r0;
+  const fin = P.fuera !== null && t >= P.fuera;
+  const ef = fin ? t - P.fuera : 0;
+  const disco = g.createRadialGradient(CX, CY, 0, CX, CY, rIn);
+  disco.addColorStop(0, "rgba(28,22,44,0.97)"); disco.addColorStop(1, "rgba(18,14,30,0.97)");
+  g.fillStyle = disco; g.beginPath(); g.arc(CX, CY, rIn - 1, 0, Math.PI * 2); g.fill();
+  // anillo de dentro: blanco fino mientras vuela, NEÓN cuando la bola se queda atrapada
+  const tUlt = k ? rot[k - 1] : -9, quieta = Math.min(1, Math.max(0, (t - tUlt - 0.12) / 0.25));
+  let epis = 0; for (const r of P.rachas) if (r[1] <= t) epis++;
+  const neon = P.neones[epis % P.neones.length];
+  if (k < P.total) {
+    const hc = P.base[k] + P.om[k] * t;
+    g.save();
+    g.lineWidth = 2.5 + 4.5 * quieta; g.strokeStyle = quieta > 0.05 ? neon : "rgba(255,255,255,0.9)";
+    g.shadowColor = quieta > 0.05 ? neon : "rgba(255,255,255,0.8)"; g.shadowBlur = 10 + 26 * quieta;
+    g.globalAlpha = 0.75 + 0.25 * quieta;
+    g.beginPath(); g.arc(CX, CY, rIn, -(hc + hw), -(hc - hw + Math.PI * 2), true); g.stroke();
+    g.restore();
+  }
+  // contador
+  const quedan = P.total - k;
+  g.save(); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
+  const pul = fin ? 1 + 0.25 * Math.exp(-ef * 5) : 1;
+  g.translate(CX, CY + 4); g.scale(pul, pul);
+  g.font = `700 ${quedan >= 1000 ? 88 : 104}px ${FUENTE}`;
+  if (fin) { g.shadowColor = neon; g.shadowBlur = 40 * Math.exp(-ef * 2); }
+  g.fillText(String(quedan), 0, 0); g.restore();
+  // la bola con estela (pantalla = sim + desfase de la vista)
+  const tr = P.tray as number[];
+  const pos = (ff: number) => {
+    const x = tr[2 * ff], y = tr[2 * ff + 1], r = Math.hypot(x, y) || 1;
+    let kf = 0; const tf = (ff + 1) / P.fps; while (kf < rot.length && rot[kf] <= tf) kf++;
+    const extra = (kf - P.z[Math.min(ff, P.z.length - 1)]) * sep;
+    const s = (r + (kf < P.total ? extra : 0)) / r;
+    return [CX + x * s, CY - y * s];
+  };
+  for (let q = 9; q >= 1; q--) {
+    const ff = Math.max(0, f - q), [x, y] = pos(ff);
+    g.fillStyle = quieta > 0.05 ? neon : "#ffffff"; g.globalAlpha = 0.35 * (1 - q / 10);
+    g.beginPath(); g.arc(x, y, P.rb * (1 - q / 14), 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  const [bx, by] = pos(f);
+  g.save(); g.shadowColor = "rgba(255,255,255,0.95)"; g.shadowBlur = 18; g.fillStyle = "#fff";
+  g.beginPath(); g.arc(bx, by, P.rb, 0, Math.PI * 2); g.fill(); g.restore();
+  // final: onda de luz
+  if (fin && ef < 1.4) {
+    const u = ef / 1.4;
+    g.strokeStyle = neon; g.globalAlpha = 1 - u; g.lineWidth = 14 * (1 - u) + 2;
+    g.beginPath(); g.arc(CX, CY, r0 * (1 + 5 * u), 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+  }
+}
+
 // ======================================================================== composición
 const cache: Record<string, any> = {};
 
 const Lienzo: React.FC<{ plan: any }> = ({ plan }) => {
   const f = useCurrentFrame();
   const ref = useRef<HTMLCanvasElement>(null);
+  // (Pol 09-12) fusión: escudos (PNG) cargados antes de pintar
+  const [imgs, setImgs] = useState<HTMLImageElement[] | null>(null);
+  useEffect(() => {
+    if (plan.estilo !== "fusion") return;
+    const h = delayRender("escudos");
+    Promise.all((plan.cadena as string[]).map((id) => new Promise<HTMLImageElement>((ok) => {
+      const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(im); im.src = staticFile(`satisfy/escudos/${id}.png`);
+    }))).then((l) => { setImgs(l); continueRender(h); });
+  }, [plan]);
+  const datosF = useMemo(() => {
+    if (plan.estilo !== "fusion" || !imgs) return null;
+    const bin = atob(plan.pos);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const pos = new Int16Array(u8.buffer);
+    const ini: number[] = [];
+    let o = 0;
+    for (const c of plan.cuantos) { ini.push(o); o += 6 * c; }
+    return { pos, ini, img: imgs, spr: spritesFusion(plan, imgs) } as DatosF;
+  }, [plan, imgs]);
   const datos = useMemo(() => {
     if (plan.estilo !== "pinzas") return null;
     const bin = atob(plan.pos);
@@ -441,12 +722,14 @@ const Lienzo: React.FC<{ plan: any }> = ({ plan }) => {
     const g = ref.current?.getContext("2d");
     if (!g) return;
     if (plan.estilo === "pinzas" && datos) pintaPinzas(g, plan, f, datos.est, datos.pos, datos.inicio, datos.spr);
+    else if (plan.estilo === "fusion") { if (datosF) pintaFusion(g, plan, f, datosF); }
+    else if (plan.estilo === "aros") pintaAros(g, plan, f);
     else if (plan.estilo === "notas") pintaNotas(g, plan, f);
     else pintaAnillos(g, plan, f);
     // marca de agua (como en los demás vídeos del canal)
     g.font = `700 32px ${letraDe(plan)}`; g.textAlign = "left"; g.textBaseline = "top";
     g.fillStyle = tintaDe(plan, 0.45); g.fillText(plan.marca || "Hush Satisfy Lab", 1080 * 0.03, 1920 * 0.042 - 16);
-  }, [f, plan, datos]);
+  }, [f, plan, datos, datosF]);
   return <canvas ref={ref} width={W} height={H} style={{ width: W, height: H }} />;
 };
 

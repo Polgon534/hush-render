@@ -16,7 +16,8 @@ import random
 from . import particulas as PF
 from . import satisfy_base as SB
 
-ESTILOS = ("pinzas", "anillos", "notas")   # (Pol 24-11) + notas: el cuadrado que toca una canción
+ESTILOS = ("fusion", "anillos")   # (Pol 09-12) fusión de escudos + los mil anillos. Pinzas y notas, FUERA («es una mierda»)
+ESTILOS_VIEJOS = ("pinzas", "notas")   # siguen en el código por si Pol los pide a mano
 
 
 def _modulo(estilo: str):
@@ -44,19 +45,19 @@ QUEDATE = ("Quédate mirando 20 segundos… y alucinarás 🤯", "Mira esto 20 s
 
 
 def estilo_de(fecha: dt.date, turno: int) -> str:
-    """2 al día de 3 estilos, rotando: (pinzas, notas) · (anillos, pinzas) · (notas, anillos)… cada estilo 2 de cada 3 días"""
-    # (Pol 04-12) vídeo 1 = el ELABORADO (la cancioncita o las bolitas que se multiplican), vídeo 2 = «quédate
-    # mirando 20 segundos» (el más hipnótico del día). Nunca el mismo estilo dos días seguidos en el mismo turno.
-    pares = [("notas", "anillos"), ("pinzas", "anillos"), ("notas", "pinzas"), ("pinzas", "anillos")]
-    return pares[fecha.toordinal() % 4][0 if turno == 1 else 1]
+    """(Pol 09-12) cada noche: vídeo 1 = FUSIÓN DE ESCUDOS (shorts/fusion.py), vídeo 2 = MIL ANILLOS (shorts/anillos.py,
+    el «quédate mirando»). Los dos cambian solos cada noche (equipos, final, rebotes, número de anillos, colores, música)."""
+    return "fusion" if turno == 1 else "anillos"
 
 
 def _apunta(M, d: dict, mp4: str, turno: int) -> None:
     hist = [h for h in PF._registro() if not ((h.get("fecha"), h.get("turno", 1)) == (d["fecha"], turno) and h.get("estilo2"))]
     fila = {"fecha": d["fecha"], "slug": d["slug"], "mecanismo": M.MECANISMO, "mp4": mp4, "turno": turno, "estilo2": True}
+    if d.get("cadena"):
+        fila["cadena"] = "-".join(d["cadena"])
     if d.get("look"):
         fila["look"] = d["look"]["fondo"]["nombre"] + "/" + d["look"]["bola"] + "/" + d["look"]["aro"]
-    for k in ("paleta", "escala", "melodia", "pinzas", "fondo"):
+    for k in ("paleta", "escala", "melodia", "pinzas", "fondo", "final", "aro", "n"):
         if k in d:
             fila[k] = d[k]
     hist.append(fila)
@@ -69,8 +70,9 @@ def producir(fecha: dt.date, turno: int, simular=False, log=print, sufijo: str =
     d = M.disenar(fecha, None, _registro_estilo(estilo), turno=turno)
     d["turno"] = turno
     d["slug"] += sufijo
-    from . import estilo_dia                       # (Pol 08-12) cada día otro look: fondo, forma de bolas, aro, letra…
-    d["look"] = estilo_dia.look(fecha, "satisfy", turno, estilo)
+    if estilo in ESTILOS_VIEJOS:                   # (los nuevos llevan su propia variedad dentro)
+        from . import estilo_dia                   # (Pol 08-12) cada día otro look: fondo, forma de bolas, aro, letra…
+        d["look"] = estilo_dia.look(fecha, "satisfy", turno, estilo)
     log("\n" + "=" * 70 + f"\n  {M.NOMBRE.upper()} · {PF.MARCA} · {fecha.isoformat()} · vídeo {turno}\n" + "=" * 70)
     if simular:
         log(f"  {d['slug']} (simulación: no se ha generado nada)")
@@ -99,12 +101,16 @@ def producir(fecha: dt.date, turno: int, simular=False, log=print, sufijo: str =
     return (1 if fallos else 0), str(mp4) if not fallos else None, d, M, pl  # type: ignore[return-value]
 
 
-def diario(simular=False, log=print, fecha: dt.date | None = None) -> int:
+def diario(simular=False, log=print, fecha: dt.date | None = None, rehacer: bool = False) -> int:
     hoy = fecha or dt.date.today()
     fallos = 0
+    if rehacer:                                     # (Pol 09-12) «rehaz los de hoy con los estilos nuevos»
+        hist = [h for h in PF._registro() if not (h.get("fecha") == hoy.isoformat() and h.get("estilo2"))]
+        PF.REGISTRO.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
+        log(f"  (rehacer) quitados del registro los Satisfy del {hoy.isoformat()}")
     try:                                            # (Pol 25-11) primero lo que ya ha hecho GitHub (minutos gratis)
         from . import github_render
-        if github_render.activo() and not simular:
+        if github_render.activo() and not simular and not rehacer:
             github_render.traer(hoy, log=log)
     except Exception as e:  # noqa: BLE001  (si falla, se hacen aquí como siempre)
         log(f"  GitHub: {e!r}")
