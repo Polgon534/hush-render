@@ -32,6 +32,8 @@ def hecho(fecha: dt.date, turno: int) -> str | None:
     """Ya hecho si está en el registro (aunque el mp4 ya no exista: al programarlo se manda a la Papelera)."""
     for h in PF._registro():
         if h.get("fecha") == fecha.isoformat() and h.get("turno", 1) == turno and h.get("estilo2") and h.get("mp4"):
+            if any(PF.ROOT.glob(f"videos-finales/*/_descartados/{h.get('slug')}*")):   # (Pol 09-12) lo quitó él: se rehace
+                continue
             return h["mp4"]
     return None
 

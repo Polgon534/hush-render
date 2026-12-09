@@ -191,6 +191,11 @@ def _encuentros(d: dict, t: float, horizonte: float = 12.0) -> list[tuple]:
 
 def _simula_orbita(d: dict) -> dict:
     """(Pol 09-12 tarde) pinzas que orbitan en sentidos contrarios; al cruzarse, clac + explosión + duplicación"""
+    if d.get("_intento") and not d.get("_giros0"):       # reintento: otra semilla = velocidades un pelín distintas
+        d["_giros0"] = list(d["giros"])
+    if d.get("_giros0"):
+        _rg = random.Random(d["semilla"])
+        d["giros"] = [round(g * (1 + 0.05 * _rg.uniform(-1, 1)), 3) for g in d["_giros0"]]
     fps, sub = d["fps"], d["sub"]
     dt_ = 1.0 / (fps * sub)
     R, r, v = d["R"], d["r"], d["v"]
@@ -317,13 +322,15 @@ def _simula_orbita(d: dict) -> dict:
                 vn = (V[m] * nr).sum(1)
                 V[m] -= (2 * np.maximum(vn, 0))[:, None] * nr
                 P[m] = nr * (R - r)
-            if n > 1:
+            for pasada in range(3 if n > 1 else 0):          # (09-12) 3 pasadas: con 400 bolas una sola no las separa
                 dx = P[:, None, :] - P[None, :, :]
                 d2 = (dx ** 2).sum(2)
                 ii, jj = np.nonzero(np.triu(d2 < (2 * r) ** 2, 1))
-                ok_ = libres[ii] & libres[jj]
+                ok_ = libres[ii] | libres[jj]
                 ii, jj = ii[ok_], jj[ok_]
-                if len(ii):
+                if not len(ii):
+                    break
+                if True:
                     dd = P[ii] - P[jj]
                     dn = np.maximum(np.hypot(dd[:, 0], dd[:, 1]), 1e-9)
                     nn = dd / dn[:, None]
@@ -331,7 +338,7 @@ def _simula_orbita(d: dict) -> dict:
                     np.add.at(P, ii, sep)
                     np.add.at(P, jj, -sep)
                     rv = ((V[ii] - V[jj]) * nn).sum(1)
-                    q = rv < 0
+                    q = (rv < 0) & (pasada == 0)
                     imp = (rv * q)[:, None] * nn
                     np.add.at(V, ii, -imp)
                     np.add.at(V, jj, imp)
