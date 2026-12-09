@@ -9,7 +9,11 @@ pasa a ser el de dentro). El vídeo acaba cuando se rompe el último: contador a
 Sonido (nada agudo): cada anillo roto toca la siguiente nota de una melodía de dominio público en registro medio-grave
 (Grieg, Beethoven, Pachelbel, Satie…) con un timbre de marimba/kalimba suave; cada rebote es un «toc» muy suave y grave.
 
-La CÁMARA NO SE MUEVE. Determinista: misma fecha → mismo vídeo.
+(Pol 09-12) Versión nueva: la bola va más LENTA, los anillos están más SEPARADOS y hay muchos más (40-48), y la cámara
+empieza MUY CERCA (solo se ven los primeros anillos) y se va ALEJANDO a medida que se rompen, hasta verlos todos.
+Debajo suena una CANCIÓN de fondo hecha aquí (sin copyright: acordes del tono de la melodía, bajo y arpegio) y algunos
+anillos son DISCONTINUOS (rayados): cada vez que la bola atraviesa uno, la canción cambia de sección (entra el bajo, el
+arpegio, se abre el filtro, sube una octava) con un pequeño «whoosh». Determinista: misma fecha → mismo vídeo.
 """
 from __future__ import annotations
 
@@ -48,8 +52,9 @@ MELODIAS = {   # alturas (MIDI) de melodías de dominio público, registro medio
     "frere_jacques": [60, 62, 64, 60, 60, 62, 64, 60, 64, 65, 67, 64, 65, 67, 67, 69, 67, 65, 64, 60, 67, 69, 67, 65, 64, 60, 60, 55, 60, 60, 55, 60],
 }
 
-DEFECTO = dict(segundos=30.0, fps=60, sub=4, r_in=0.15, r_out=1.08, n=30, rb=0.021, g=3.2, hueco=70.0, w0=1.1, dw=0.035,
-               reverb=0.3, volumen=1.0, cama=False)
+DEFECTO = dict(segundos=40.0, fps=60, sub=4, r_in=0.15, r_out=1.08, n=30, rb=0.026, g=2.4, hueco=70.0, w0=1.1, dw=0.035,
+               reverb=0.3, volumen=1.0, cama=False, sep=0.062, cada_disc=6)
+# (Pol 09-12) sep = separación entre anillos (antes ~0,03); cada_disc = cada cuántos anillos hay uno discontinuo
 
 
 def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict] | None = None, turno: int = 1) -> dict:
@@ -64,11 +69,13 @@ def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict]
         if (pal, mel, fon) not in usadas and pal not in recientes and mel not in recientes:
             break
     d.update(fecha=fecha.isoformat(), mecanismo=MECANISMO, paleta=pal, melodia=mel, fondo=fon,
-             grosor=rng.choice([2.4, 3.0, 3.8]), n=rng.choice([22, 24, 28, 32, 36]),
+             grosor=rng.choice([3.0, 3.6, 4.2]), n=rng.choice([36, 40, 44]),
              w0=round(rng.uniform(0.8, 1.3), 3) * rng.choice([1, -1]), semilla=rng.randrange(1 << 30))
     for k, v in (overrides or {}).items():
         if v is not None:
             d[k] = v
+    d["r_out"] = round(d["r_in"] + d["sep"] * (d["n"] - 1), 4)          # (Pol 09-12) anillos más separados
+    d["discont"] = [j for j in range(d["n"]) if j % d["cada_disc"] == d["cada_disc"] - 1 and j < d["n"] - 1]
     d["slug"] = f"satisfy-{d['fecha']}-anillos-{d['paleta']}"
     return d
 
@@ -128,7 +135,7 @@ def _simula(d: dict, semilla: int, hueco: float, dw: float, paso_fase: float = 0
                             vy -= 2 * vn * ny
                             # energía: rebota siempre con alegría (sin perder altura) y un pelín de azar
                             sp = math.hypot(vx, vy)
-                            obj = max(sp, 2.1)
+                            obj = max(sp, d.get("v_min", 1.7))   # (Pol 09-12) más lenta (antes 2,1)
                             da = rng.uniform(-0.05, 0.05)
                             c, s_ = math.cos(da), math.sin(da)
                             vx, vy = (c * vx - s_ * vy) * obj / sp, (s_ * vx + c * vy) * obj / sp
@@ -157,11 +164,11 @@ def plan(d: dict, log=print) -> dict:
     # bola escaparse), nunca más de 2,6 s sin romper ninguno, y con al menos 3 caídas de varios pisos seguidos
     mejor = None
     rng = random.Random(d["semilla"])
-    for _ in range(400):
+    for _ in range(160):                                   # (09-12) 160 pruebas como mucho (cada una ~1 s)
         sem = rng.randrange(1 << 30)
-        hueco = rng.choice([72.0, 80.0, 90.0, 100.0])
+        hueco = rng.choice([90.0, 100.0, 110.0, 120.0])
         dw = rng.choice([0.0, 0.012, 0.025, 0.04])
-        d["g"] = rng.choice([3.2, 4.2, 5.2])
+        d["g"] = rng.choice([2.4, 2.8, 3.2])
         pf = rng.choice([0.3, 0.45, 0.6, 0.9])
         sim = _simula(d, sem, hueco, dw, pf)
         tr = [0.0] + sim["t_rotura"]
@@ -169,20 +176,36 @@ def plan(d: dict, log=print) -> dict:
         cad = sum(1 for c in _cadenas(sim["t_rotura"]) if c >= 2)
         cad3 = sum(1 for c in _cadenas(sim["t_rotura"]) if c >= 3)
         fin = sim["fuera"] or 99
-        nota = -abs(min(fin, 40) - 26.5) * 3 - 4 * max(0, hueco_max - 3.5) + min(cad, 6) + 3 * min(cad3, 4) - 5 * (d["n"] - sim["rotos"])
+        seg = d["segundos"]
+        nota = -abs(min(fin, seg + 10) - (seg - 3.5)) * 3 - 4 * max(0, hueco_max - 4.0) + min(cad, 6) + 3 * min(cad3, 4) - 5 * (d["n"] - sim["rotos"])
         if mejor is None or nota > mejor[0]:
             mejor = (nota, sim, hueco, dw, d["g"])
-        if sim["rotos"] == d["n"] and 24.0 <= fin <= 28.3 and hueco_max <= 3.5 and cad >= 3 and cad3 >= 3:
+        if sim["rotos"] == d["n"] and seg - 6.0 <= fin <= seg - 1.7 and hueco_max <= 4.3 and cad >= 3 and cad3 >= 2:
             break
     _, sim, hueco, dw, d["g"] = mejor
     d["_sim"], d["hueco"], d["dw"] = sim, hueco, dw
     h0, h1 = PALETAS[d["paleta"]]
+    # (Pol 09-12) CÁMARA QUE SE ALEJA: al principio solo se ven los primeros anillos; con cada anillo roto la vista se
+    # abre (suave, nunca vuelve a acercarse) hasta enseñarlos todos. vista = píxeles por unidad en cada fotograma.
+    Rr = _radios(d)
+    rot, xy = sim["t_rotura"], sim["tray"]
+    vista, rv, kk = [], Rr[min(5, d["n"] - 1)] * 1.12, 0
+    for f in range(sim["F"]):
+        t = (f + 1) / d["fps"]
+        while kk < len(rot) and rot[kk] <= t:
+            kk += 1
+        obj = Rr[min(kk + 5, d["n"] - 1)] * 1.12 if kk < d["n"] else Rr[-1] * 1.12
+        if kk < d["n"]:                                    # (tras escaparse la bola, la cámara ya no la sigue)
+            obj = max(obj, math.hypot(xy[2 * f], xy[2 * f + 1]) * 1.15)
+        obj = min(obj, Rr[-1] * 1.12)
+        rv = max(rv, rv + (obj - rv) * 0.035)
+        vista.append(round(520.0 / rv, 2))
     return dict(fps=d["fps"], frames=int(round(d["segundos"] * d["fps"])), segundos=d["segundos"], estilo="anillos",
                 radios=[round(r, 4) for r in _radios(d)], rb=d["rb"], g=d["g"], hueco=hueco, tray=sim["tray"], total=d["n"],
                 g0=[round(a, 5) for a in sim["g0"]], om=[round(w, 5) for w in sim["om"]],
                 t_rotura=[round(t, 5) for t in sim["t_rotura"]], tonos=[h0, h1], fuera=sim["fuera"],
                 cadenas=_cadenas(sim["t_rotura"]), fondo=FONDOS[d.get("fondo", "noche")][0],
-                halo=FONDOS[d.get("fondo", "noche")][1], grosor=d.get("grosor", 3.0))
+                halo=FONDOS[d.get("fondo", "noche")][1], grosor=d.get("grosor", 3.0), vista=vista, discont=d["discont"])
 
 
 def eventos(d: dict, pl: dict) -> list[dict]:
@@ -192,6 +215,8 @@ def eventos(d: dict, pl: dict) -> list[dict]:
     for e in d["_sim"]["ev"]:
         pan = max(-0.7, min(0.7, e["x"] / 0.5 * 0.6))
         if e["tipo"] == "rompe":
+            if e["k"] in d.get("discont", []):            # (Pol 09-12) anillo discontinuo: la canción cambia de sección
+                ev.append(dict(t=e["t"], tipo="seccion", midi=0, pan=0.0, gain=1.0))
             ev.append(dict(t=e["t"], tipo="nota", midi=mel[k % len(mel)], pan=pan, gain=1.0))
             ev.append(dict(t=e["t"], tipo="cristal", midi=mel[k % len(mel)] + 12, pan=pan, gain=0.5))
             k += 1
@@ -245,16 +270,73 @@ def sintetiza(d: dict, ev: list[dict], segundos: float) -> np.ndarray:
             if e["midi"] not in cache:
                 cache[e["midi"]] = _kalimba(e["midi"], rng)
             SB.mezcla_en(seco, cache[e["midi"]], e["t"], e["pan"], 0.5 * e["gain"])
+        elif e["tipo"] == "seccion":
+            SB.mezcla_en(seco, _whoosh(rng), max(0.0, e["t"] - 0.32), 0.0, 0.10)
         elif e["tipo"] == "cristal":
             SB.mezcla_en(seco, _cristal_suave(e["midi"], rng), e["t"], e["pan"], 0.12 * e["gain"])
         else:
             SB.mezcla_en(seco, tocs[j % 6], e["t"], e["pan"], 0.1 * e["gain"])
+    seco += _cancion(d, ev, n, rng)                      # (Pol 09-12) la canción de fondo (hecha aquí, sin copyright)
     for c in (0, 1):
         sp = np.fft.rfft(seco[:, c])
         fr = np.fft.rfftfreq(n, 1 / SR)
         sp *= 1 / (1 + (fr / 3500) ** 4)
         seco[:, c] = np.fft.irfft(sp, n)
-    return SB.acaba(seco, d["semilla"], d["reverb"], d["volumen"], ir_seg=2.4, fade=0.6)
+    return SB.acaba(seco, d["semilla"], d["reverb"], d["volumen"], ir_seg=2.4, fade=0.6, comprime=False)
+
+
+def _whoosh(rng) -> np.ndarray:
+    """subida corta de aire filtrado: avisa de que la canción cambia"""
+    n = int(0.36 * SR)
+    t = np.arange(n) / SR
+    s = SB.ruido_filtrado(n, rng, 300, 2500) * (t / t[-1]) ** 2
+    s[-int(0.02 * SR):] *= np.linspace(1, 0, int(0.02 * SR))
+    return s / (np.abs(s).max() + 1e-9)
+
+
+def _cancion(d: dict, ev: list[dict], n: int, rng) -> np.ndarray:
+    """(Pol 09-12) CANCIÓN DE FONDO sin copyright, hecha con síntesis en el tono de la melodía del día: acordes de
+    quinta (sin tercera: valen para mayor y menor) I-IV-V-I que cambian cada compás, y SECCIONES que avanzan cada vez que
+    la bola atraviesa un anillo discontinuo: 0 = solo el colchón · 1 = + bajo en cada pulso · 2 = + arpegio suave ·
+    3 = el colchón se abre (más brillo) · 4+ = todo una octava más arriba. Cambios con fundido de 0,25 s."""
+    mel = MELODIAS[d["melodia"]]
+    pcs = [m % 12 for m in mel]
+    ton = max(set(pcs), key=pcs.count)                  # la nota que más suena = la tónica de la canción
+    pulso = 0.6                                         # 100 pulsaciones por minuto, compás de 4
+    compas = 4 * pulso
+    prog = [0, 5, 7, 0]                                 # I-IV-V-I
+    t = np.arange(n) / SR
+    secc_t = [0.0] + [e["t"] for e in ev if e["tipo"] == "seccion"]
+    sec = np.zeros(n, int)
+    for j, ts in enumerate(secc_t):
+        sec[int(ts * SR):] = j
+    def capa(desde: int) -> np.ndarray:                 # envolvente 0→1 desde la sección «desde» (fundido 0,25 s)
+        on = (sec >= desde).astype(float)
+        w = int(0.25 * SR)
+        return np.convolve(on, np.ones(w) / w, "same")
+    acorde = np.array([prog[int(x // compas) % 4] for x in t])
+    oct_ = 12 * (sec >= 4)
+    base = 36 + ton + acorde + oct_                     # bajo (do2 aprox.)
+    def osc(midi: np.ndarray, armonicos: list[float]) -> np.ndarray:
+        f = 440.0 * 2 ** ((midi - 69) / 12)
+        fase = 2 * np.pi * np.cumsum(f) / SR
+        return sum(a * np.sin((k + 1) * fase) for k, a in enumerate(armonicos))
+    respira = 0.85 + 0.15 * np.sin(2 * np.pi * t / (2 * compas))
+    pad_osc = sum(osc(base + 12 + iv, [1.0, 0.25, 0.08]) + 0.7 * osc(base + 12 + iv + 0.07, [1.0, 0.2]) for iv in (0, 7, 12))
+    pad_bri = sum(osc(base + 12 + iv, [1.0, 0.5, 0.33, 0.25, 0.18]) for iv in (0, 7, 12, 19))
+    pad = (pad_osc * (1 - 0.6 * capa(3)) + 0.7 * pad_bri * capa(3)) * respira
+    golpe = (t % pulso) / pulso
+    bajo = osc(base, [1.0, 0.3]) * np.exp(-golpe * 4.5) * capa(1)
+    paso = pulso / 2
+    nota_arp = base + 24 + np.array([0, 7, 12, 7])[((t // paso) % 4).astype(int)]
+    arp = osc(nota_arp, [1.0, 0.15]) * np.exp(-((t % paso) / paso) * 5) * capa(2)
+    mono = 0.050 * pad / 6 + 0.11 * bajo + 0.045 * arp
+    ataque = np.minimum(1.0, t / 1.2)                   # entra suave
+    mono *= ataque
+    est = np.zeros((n, 2))
+    est[:, 0] = mono * (1 + 0.15 * np.sin(2 * np.pi * t / 7))
+    est[:, 1] = mono * (1 - 0.15 * np.sin(2 * np.pi * t / 7))
+    return est
 
 
 def revisa(d: dict, pl: dict, ev: list[dict], mix: np.ndarray) -> list[str]:
@@ -264,7 +346,7 @@ def revisa(d: dict, pl: dict, ev: list[dict], mix: np.ndarray) -> list[str]:
         fallos.append("el audio satura")
     if sim["rotos"] < d["n"]:
         fallos.append(f"solo rompe {sim['rotos']} de {d['n']} anillos (no se escapa)")
-    if sim["fuera"] and not (22.0 <= sim["fuera"] <= 28.6):
+    if sim["fuera"] and not (d["segundos"] - 8.0 <= sim["fuera"] <= d["segundos"] - 1.4):
         fallos.append(f"se escapa a los {sim['fuera']:.1f} s (tiene que ser hacia el final)")
     tr = [0.0] + sim["t_rotura"]
     if max(b - a for a, b in zip(tr, tr[1:])) > 4.8:

@@ -63,9 +63,12 @@ def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict]
              escala=SB.elige(rng, list(ESCALAS), ult.get("escala")),
              pinzas=rng.choice([2, 2, 3, 4]),                 # (Pol 08-12) que vaya cambiando el formato
              giro=rng.choice([0.16, -0.16, 0.19, -0.19]),        # (Pol 08-12) las pinzas dan la vuelta entera (360°) al aro
-             ritmo=True, periodo=round(rng.uniform(1.45, 1.8), 2),   # (Pol 08-12) abren y cierran sin parar, todas a la vez
+             # (Pol 09-12) ritmo ALTERNO: «primero clica una, pum, y luego la otra, pum», sin parar nunca de girar; las
+             # bolas que dispara una pinza van hacia donde estará la siguiente cuando le toque cerrar
+             ritmo=True, alterna=True, golpe=round(rng.uniform(0.78, 0.95), 2),
              t_cierra=0.6, t_sujeta=0.1, t_abre=0.5,
              r=rng.choice([0.031, 0.033, 0.035]), v=round(rng.uniform(0.66, 0.78), 3), semilla=rng.randrange(1 << 30))
+    d["periodo"] = round(d["golpe"] * d["pinzas"], 3)    # cada pinza cierra una vez por vuelta de golpes
     d["tope"] = int(0.45 * (1.0 / d["r"]) ** 2)         # tope de bolas (el final llena casi medio círculo)
     d["brazo"] = {2: 0.46, 3: 0.4, 4: 0.34}[d["pinzas"]]   # (24-11) pinzas grandes: atrapan sin imán
     for k, v in (overrides or {}).items():
@@ -195,13 +198,17 @@ def _simula(d: dict) -> dict:
             # --- (Pol 08-12) RITMO: todas las pinzas a la vez, sin parar (tiki, tiki, tiki), giran 360° alrededor del aro
             if d.get("ritmo"):
                 if t >= prox and t < d["segundos"] - 1.4:
-                    for k in range(K):
+                    # (Pol 09-12) ALTERNAS: en cada golpe cierra UNA pinza (la siguiente), nunca todas a la vez
+                    quien = range(K) if not d.get("alterna") else [turno_k % K]
+                    for k in quien:
                         inicio[k] = t
                         presas[k] = np.nonzero(_dentro(bolsas[k], pos[:n]))[0]
                         union_t[k] = t
                         ev.append(dict(t=t, tipo="cierra", k=k, m=len(presas[k])))
+                    if d.get("alterna"):
+                        turno_k += 1
                     ult_global = t
-                    prox += d["periodo"]
+                    prox += d["golpe"] if d.get("alterna") else d["periodo"]
                 ocupada = True
             else:
                 # --- las pinzas deciden si cierran (si tienen alguna bola en la bolsa, o si llevan mucho sin cerrar)
@@ -263,16 +270,31 @@ def _simula(d: dict) -> dict:
                     th = _th(d, k)
                     haciadentro = math.atan2(-math.sin(th), -math.cos(th))
                     todas = list(atrapadas)
+                    limite = cap
+                    if d.get("alterna") and fr < 0.75:            # (Pol 09-12) con el ritmo alterno las bolas acertan
+                        limite = int(2 + 80 * (fr / 0.75) ** 2.2)  # siempre: pocas hasta el final y luego la explosión
                     for i in atrapadas:
                         for _ in range(mult - 1):
-                            if n >= cap:
+                            if n >= cap or n >= limite:
                                 break
                             todas.append(n)
                             nuevas.append(n)
                             n += 1
                     nt = len(todas)
-                    sig = bolsas[(k + 1) % K].mean(0) - origen        # (Pol 24-11) el abanico apunta a la SIGUIENTE pinza:
+                    if d.get("alterna"):                              # (Pol 09-12) apunta a donde ESTARÁ la siguiente
+                        sp_m = v * 1.45                               # cuando le toque cerrar (las pinzas giran): la
+                        for m_ in range(5):                           # primera vez que las bolas llegan a tiempo
+                            tc_ = t + d["golpe"] * (1 + K * m_)
+                            d["_t"] = tc_
+                            sig = _bolsa(d, (k + 1) % K).mean(0) - origen
+                            if t + float(np.hypot(*sig)) / sp_m <= tc_ + 0.3:
+                                break
+                        d["_t"] = t
+                    else:
+                        sig = bolsas[(k + 1) % K].mean(0) - origen    # (Pol 24-11) el abanico apunta a la SIGUIENTE pinza:
                     haciadentro = math.atan2(sig[1], sig[0])          # las bolas viajan hacia ella y esa es la que se cierra
+                    if d.get("alterna"):
+                        haciadentro = math.atan2(sig[1], sig[0])
                     abre = min(0.75, 0.25 + 0.05 * nt)
                     for j, i in enumerate(todas):     # abanico ordenado: cada bola sale en su dirección, se ve clara
                         ang = haciadentro + (-abre + 2 * abre * (j + 0.5) / nt if nt > 1 else 0.0)

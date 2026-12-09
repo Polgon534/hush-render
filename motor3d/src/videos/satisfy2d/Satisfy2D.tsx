@@ -170,9 +170,9 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
     const A = P.look?.aro || "fino", rr = P.R * S, ac = P.look?.acento || "#fff";
     g.save(); g.strokeStyle = tintaDe(P, 0.92); g.lineWidth = 3.2;
     if (A === "neon") { g.strokeStyle = ac; g.lineWidth = 6; g.shadowColor = ac; g.shadowBlur = 28; }
-    else if (A === "grueso") { const cg = (g as any).createConicGradient(t * 0.6, CX, CY); P.colores.forEach((c: string, i: number) => cg.addColorStop(i / P.colores.length, c)); cg.addColorStop(1, P.colores[0]); g.strokeStyle = cg; g.lineWidth = 14; }
-    else if (A === "discontinuo") { g.setLineDash([26, 18]); g.lineDashOffset = -t * 40; g.lineWidth = 5; }
-    else if (A === "puntos") { g.setLineDash([0.1, 22]); g.lineCap = "round"; g.lineWidth = 9; g.lineDashOffset = t * 30; }
+    else if (A === "grueso") { const cg = (g as any).createConicGradient(0, CX, CY); /* (Pol 09-12) el aro NO gira */ P.colores.forEach((c: string, i: number) => cg.addColorStop(i / P.colores.length, c)); cg.addColorStop(1, P.colores[0]); g.strokeStyle = cg; g.lineWidth = 14; }
+    else if (A === "discontinuo") { g.setLineDash([26, 18]); g.lineDashOffset = 0; g.lineWidth = 5; }
+    else if (A === "puntos") { g.setLineDash([0.1, 22]); g.lineCap = "round"; g.lineWidth = 9; g.lineDashOffset = 0; }
     g.beginPath(); g.arc(CX, CY, rr + (A === "grueso" ? 7 : 0), 0, Math.PI * 2); g.stroke();
     if (A === "doble") { g.lineWidth = 2; g.globalAlpha = 0.55; g.beginPath(); g.arc(CX, CY, rr + 16, 0, Math.PI * 2); g.stroke(); }
     g.restore();
@@ -265,7 +265,9 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
 // ======================================================================== ANILLOS (Pol 23-11: con gravedad; la bola SALE
 // de verdad por el hueco y, si los huecos coinciden, atraviesa varios anillos seguidos; anillos fijos, plano fijo)
 function pintaAnillos(g: CanvasRenderingContext2D, P: any, f: number) {
-  const S = 480, CY = 1010, t = f / P.fps, LZ = P.look?.claro ? -22 : 0;   // en fondo claro, anillos más oscuros
+  // (Pol 09-12) la cámara se ALEJA: P.vista = píxeles por unidad en cada fotograma (sin vista, plano fijo como antes)
+  const S = P.vista ? P.vista[Math.min(f, P.vista.length - 1)] : 480, CY = 1010, t = f / P.fps, LZ = P.look?.claro ? -22 : 0;
+  const disc: number[] = P.discont || [];
   pintaFondo(g, P, "#0d0913");
   if (!P.look?.claro) {
   const vg = g.createRadialGradient(CX, CY, 100, CX, CY, 1100);
@@ -286,9 +288,13 @@ function pintaAnillos(g: CanvasRenderingContext2D, P: any, f: number) {
     for (let q = 0; q <= 8; q++) cg.addColorStop(q / 8, `hsla(${tono((q / 8) * Math.PI * 2)}, 80%, ${64 + LZ + 8 * Math.sin(j * 0.9)}%, 0.95)`);
     const gw = P.grosor || 3; g.strokeStyle = cg; g.lineWidth = j === k ? gw * 1.4 : gw; g.lineCap = "round";
     if (j === k) { g.save(); g.shadowColor = `hsla(${tono(j)}, 90%, 70%, 0.9)`; g.shadowBlur = 14; }
+    if (rr > 2600) continue;                                         // muy fuera de la pantalla: no se pinta
+    const rayado = disc.includes(j);                                  // (Pol 09-12) anillo discontinuo (cambia la canción)
+    if (rayado) { g.setLineDash([24, 16]); g.lineWidth = (j === k ? gw * 1.4 : gw) * 1.25; }
     g.beginPath();
     g.arc(CX, CY, rr, -(hueco + hw), -(hueco - hw + Math.PI * 2), true);   // en pantalla el ángulo va al revés
     g.stroke();
+    if (rayado) g.setLineDash([]);
     if (j === k) g.restore();
   }
   // anillos rotos: se parten en trozos que caen con la gravedad y se apagan (1,1 s)
@@ -325,10 +331,10 @@ function pintaAnillos(g: CanvasRenderingContext2D, P: any, f: number) {
   for (let q = 12; q >= 1; q--) {
     const ff = Math.max(0, f - q);
     g.fillStyle = tintaDe(P, 0.3 * (1 - q / 13));
-    g.beginPath(); g.arc(CX + tr[2 * ff] * S, CY - tr[2 * ff + 1] * S, P.rb * S * (1 - q / 16), 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(CX + tr[2 * ff] * S, CY - tr[2 * ff + 1] * S, Math.max(P.rb * S, 9) * (1 - q / 16), 0, Math.PI * 2); g.fill();
   }
   g.save(); g.shadowColor = P.look ? P.look.acento : "rgba(255,255,255,0.95)"; g.shadowBlur = 20; g.fillStyle = P.look ? P.look.tinta : "#fff";
-  g.beginPath(); g.arc(CX + tr[2 * f] * S, CY - tr[2 * f + 1] * S, P.rb * S, 0, Math.PI * 2); g.fill(); g.restore();
+  g.beginPath(); g.arc(CX + tr[2 * f] * S, CY - tr[2 * f + 1] * S, Math.max(P.rb * S, 9), 0, Math.PI * 2); g.fill(); g.restore();
 }
 
 // ======================================================================== NOTAS (Pol 24-11): el cuadrado que excava y toca una canción
