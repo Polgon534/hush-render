@@ -59,6 +59,7 @@ AROS = {   # colores del aro (degradado alrededor) y tinte del fondo
 
 W, H = 1080, 1920
 CX, CY, RC = 540.0, 1060.0, 470.0           # el círculo
+YT0 = 420.0                                 # (Pol 09-12) arriba del tubo: los escudos aparecen AQUÍ y bajan enteros
 FPS, SUB = 60, 8
 
 DEFECTO = dict(niveles=8, r0=33.0, crece=1.27, g=2200.0, rebote=0.42, roce=0.02, cada=0.30, iman=1300.0,
@@ -90,7 +91,7 @@ def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict]
             break
     aro = rng.choice([a for a in AROS if a != (hist[-1].get("aro") if hist else None)])
     d.update(fecha=fecha.isoformat(), mecanismo=MECANISMO, cadena=cadena, final=final, niveles=len(cadena), aro=aro,
-             g=rng.choice([1900.0, 2200.0, 2500.0]), rebote=rng.choice([0.25, 0.4, 0.55]),
+             g=rng.choice([520.0, 640.0, 780.0]), rebote=rng.choice([0.5, 0.6, 0.7]),      # (Pol 09-12) gravedad de LUNA
              cada=rng.choice([0.22, 0.24, 0.26]), salida=rng.choice([90.0, 160.0, 240.0]),
              modo_salida=rng.choice(["azar", "vaiven", "alterno"]), semilla=rng.randrange(1 << 30))
     for k, v in (overrides or {}).items():
@@ -114,9 +115,10 @@ def _simula(d: dict, semilla: int, max_seg: float = 62.0) -> dict:
     dt_ = 1.0 / (FPS * SUB)
     g, e_, roce, iman = d["g"], d["rebote"], d["roce"], d["iman"]
     top = CY - RC
+    TW = RAD[0] + 12                         # media anchura del tubo (igual que en Satisfy2D.tsx)
     # cuerpos (listas paralelas; arrays por paso)
     P = np.zeros((0, 2)); V = np.zeros((0, 2)); L = np.zeros(0, int); Rr = np.zeros(0); A = np.zeros(0); Wg = np.zeros(0)
-    ids = np.zeros(0, int); nac = np.zeros(0)
+    ids = np.zeros(0, int); nac = np.zeros(0); salio = np.zeros(0, bool); kick_por_id = []
     sig_id = 0
     cuadros = []
     ev = []
@@ -131,7 +133,7 @@ def _simula(d: dict, semilla: int, max_seg: float = 62.0) -> dict:
             # --- sale un escudo del tubo
             if t_final is None and t >= t_spawn:
                 r0 = RAD[0]
-                pos = np.array([CX, top + r0 + 6])
+                pos = np.array([CX, YT0 + r0 + 2])
                 libre = not len(P) or (np.hypot(*(P - pos).T) > Rr + r0 + 2).all()
                 if libre:
                     if d["modo_salida"] == "vaiven":
@@ -140,9 +142,11 @@ def _simula(d: dict, semilla: int, max_seg: float = 62.0) -> dict:
                         vx = d["salida"] * (1 if n_spawn % 2 else -1) * rng.uniform(0.5, 1.0)
                     else:
                         vx = rng.uniform(-d["salida"], d["salida"])
-                    P = np.vstack([P, pos + [rng.uniform(-3, 3), 0]]); V = np.vstack([V, [vx, 380.0]])
+                    P = np.vstack([P, pos + [rng.uniform(-2, 2), 0]]); V = np.vstack([V, [0.0, 120.0]])
+                    kick_por_id.append(vx)
                     L = np.append(L, 0); Rr = np.append(Rr, r0); A = np.append(A, rng.uniform(-0.3, 0.3)); Wg = np.append(Wg, 0.0)
                     ids = np.append(ids, sig_id); nac = np.append(nac, t); sig_id += 1
+                    salio = np.append(salio, False)
                     ev.append(dict(t=t, tipo="cae", x=float(pos[0]), n=n_spawn))
                     n_spawn += 1
                     t_spawn = t + d["cada"]
@@ -163,16 +167,30 @@ def _simula(d: dict, semilla: int, max_seg: float = 62.0) -> dict:
                 D = P[None, :, :] - P[:, None, :]
                 dist = np.hypot(D[..., 0], D[..., 1]) + 1e-9
                 mismo = (L[:, None] == L[None, :]) & (dist < (Rr[:, None] + Rr[None, :]) * 2.4) & ~np.eye(n, dtype=bool)
+                mismo &= salio[:, None] & salio[None, :]
                 if t_final is None and mismo.any():
                     acc = (D / dist[..., None]) * mismo[..., None]
                     V += iman * acc.sum(1) * dt_
             V *= 0.9993
             P += V * dt_
             A += Wg * dt_
-            # pared del círculo
+            # el TUBO: mientras un escudo está dentro, baja recto entre las dos paredes; al salir, su empujón lateral
+            tubo = P[:, 1] < top + Rr
+            if tubo.any():
+                lo, hi = CX - TW + Rr, CX + TW - Rr
+                P[:, 0] = np.where(tubo, np.clip(P[:, 0], lo, hi), P[:, 0])
+                V[:, 0] = np.where(tubo, 0.0, V[:, 0])
+            nuevos = (~salio) & ~tubo
+            for i in np.nonzero(nuevos)[0]:
+                salio[i] = True
+                kk = int(ids[i])
+                if kk < len(kick_por_id):
+                    V[i, 0] += kick_por_id[kk]
+            # pared del círculo (menos en la boca del tubo)
             Dc = P - [CX, CY]
             dc = np.hypot(Dc[:, 0], Dc[:, 1]) + 1e-9
             fuera = dc + Rr - RC
+            fuera[(np.abs(P[:, 0] - CX) < TW) & (P[:, 1] < CY - RC * 0.8)] = -1
             m = fuera > 0
             if m.any():
                 nn = Dc[m] / dc[m, None]
@@ -207,7 +225,7 @@ def _simula(d: dict, semilla: int, max_seg: float = 62.0) -> dict:
                 nn = D[I, J] / dist[I, J][:, None]        # de I hacia J
                 if t_final is None and fusion is None:
                     igual = L[I] == L[J]
-                    jov = (t - nac[I] > 0.05) & (t - nac[J] > 0.05)
+                    jov = (t - nac[I] > 0.05) & (t - nac[J] > 0.05) & salio[I] & salio[J]   # nunca dentro del tubo
                     c = np.nonzero(igual & jov)[0]
                     if len(c):
                         q = c[np.argmax(L[I][c])]
@@ -242,9 +260,10 @@ def _simula(d: dict, semilla: int, max_seg: float = 62.0) -> dict:
                 pos = (P[i] * mi + P[j] * mj) / (mi + mj)
                 vel = (V[i] * mi + V[j] * mj) / (mi + mj) * 0.6
                 keep = np.ones(len(P), bool); keep[[i, j]] = False
-                P, V, L, Rr, A, Wg, ids, nac = P[keep], V[keep], L[keep], Rr[keep], A[keep], Wg[keep], ids[keep], nac[keep]
+                P, V, L, Rr, A, Wg, ids, nac, salio = P[keep], V[keep], L[keep], Rr[keep], A[keep], Wg[keep], ids[keep], nac[keep], salio[keep]
                 P = np.vstack([P, pos]); V = np.vstack([V, vel]); L = np.append(L, lv); Rr = np.append(Rr, RAD[lv] * 0.78)
                 A = np.append(A, 0.0); Wg = np.append(Wg, 0.0); ids = np.append(ids, sig_id); nac = np.append(nac, t)
+                salio = np.append(salio, True); kick_por_id.append(0.0)
                 sig_id += 1
                 nivel_max = max(nivel_max, lv)
                 ev.append(dict(t=t, tipo="fusion", l=lv, x=float(pos[0]), y=float(pos[1]), id=sig_id - 1))
@@ -254,7 +273,7 @@ def _simula(d: dict, semilla: int, max_seg: float = 62.0) -> dict:
         cuadros.append((ids.copy(), L.copy(), P.copy(), A.copy(), Rr.copy()))
         if t_final is not None and (f + 1) / FPS > t_final + 3.4:
             break
-        if len(P) and (P[:, 1] - Rr < top - 4).any() and (f + 1) / FPS - (nac.max() if len(nac) else 0) > 1.0:
+        if len(P) and ((P[:, 1] < top) & ((f + 1) / FPS - nac > 6.0)).any():
             return dict(ok=False, motivo="se llena hasta el tubo", ev=ev, cuadros=cuadros, t_final=None, n_caen=n_spawn)
     return dict(ok=t_final is not None, motivo=None if t_final else "no llega al final", ev=ev, cuadros=cuadros,
                 t_final=t_final, n_caen=n_spawn, nivel_max=nivel_max)
@@ -295,7 +314,7 @@ def plan(d: dict, log=print) -> dict:
     colores, fondo = AROS[d["aro"]]
     return dict(fps=FPS, frames=len(sim["cuadros"]), segundos=segundos, estilo="fusion", pos=pos, cuantos=cuantos,
                 cadena=d["cadena"], nombres=[EQUIPOS[e][0] for e in d["cadena"]], bordes=[EQUIPOS[e][1] for e in d["cadena"]],
-                radios=[round(r, 2) for r in _radios(d)], centro=[CX, CY, RC], fusiones=fus, caidas=caidas,
+                radios=[round(r, 2) for r in _radios(d)], centro=[CX, CY, RC], yt0=YT0, fusiones=fus, caidas=caidas,
                 t_final=round(sim["t_final"] or segundos, 4), aro=colores, fondo=fondo, total_caen=2 ** (d["niveles"] - 1),
                 cada=d["cada"])
 
@@ -430,7 +449,8 @@ def revisa(d: dict, pl: dict, ev: list[dict], mix: np.ndarray) -> list[str]:
         fallos.append(f"dura {pl['segundos']:.0f} s (tiene que ser 34-63)")
     if not (ESCUDOS_DIR / f"{d['final']}.png").is_file():
         fallos.append(f"falta el escudo {d['final']}.png en motor3d/public/satisfy/escudos")
-    ts = sorted(e["t"] for e in ev)
+    tf = (sim or {}).get("t_final") or 1e9
+    ts = sorted(e["t"] for e in ev if e["t"] <= tf)          # (tras el final suena el golpe largo)
     if ts and max(b - a for a, b in zip([0.0] + ts, ts)) > 1.6:
         fallos.append("hueco de más de 1,6 s sin sonido")
     return fallos

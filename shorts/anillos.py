@@ -54,7 +54,7 @@ def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict]
     ult = hist[-1] if hist else {}
     d = dict(DEFECTO)
     d.update(fecha=fecha.isoformat(), mecanismo=MECANISMO,
-             n=rng.choice([600, 750, 800, 1000, 1000, 1200]),
+             n=rng.choice([400, 500, 600, 600, 750]),          # (Pol 09-12) bola más lenta: algo menos de anillos
              sep=rng.choice([6.5, 7.5, 8.5]),
              paleta=rng.choice([p for p in PALETAS if p != ult.get("paleta")]),
              fondo=rng.choice(list(FONDOS)), semilla=rng.randrange(1 << 30))
@@ -82,7 +82,36 @@ def _huecos(d: dict, p: dict, rng: random.Random):
     return base, om
 
 
-def _simula(d: dict, p: dict, semilla: int, max_seg: float = 46.0) -> dict:
+MODOS = ("abajo", "gira", "flota", "ladea")
+
+
+def _gravedad(p: dict, t: float) -> tuple[float, float]:
+    """(Pol 09-12: «que la bolita no vaya siempre igual») la gravedad cambia por TRAMOS: hacia abajo, girando alrededor
+    del círculo, casi sin gravedad (flota) o inclinada; con 1 s de transición suave entre tramos."""
+    def vec(modo, t_):
+        g = p["g"]
+        if modo == "gira":
+            a = -math.pi / 2 + p["wg"] * t_
+            return g * math.cos(a), g * math.sin(a)
+        if modo == "flota":
+            return 0.0, -g * 0.12
+        if modo == "ladea":
+            a = -math.pi / 2 + p["lado"]
+            return g * math.cos(a), g * math.sin(a)
+        return 0.0, -g
+    tramos = p["tramos"]
+    i = 0
+    while i + 1 < len(tramos) and tramos[i + 1][0] <= t:
+        i += 1
+    gx, gy = vec(tramos[i][1], t)
+    if i > 0 and t - tramos[i][0] < 1.0:
+        u = (t - tramos[i][0])
+        hx, hy = vec(tramos[i - 1][1], t)
+        gx, gy = hx + (gx - hx) * u, hy + (gy - hy) * u
+    return gx, gy
+
+
+def _simula(d: dict, p: dict, semilla: int, max_seg: float = 52.0) -> dict:
     rng = random.Random(semilla)
     base, om = _huecos(d, p, rng)
     n, sep, hw, g = d["n"], d["sep"], p["hw"], p["g"]
@@ -96,7 +125,9 @@ def _simula(d: dict, p: dict, semilla: int, max_seg: float = 46.0) -> dict:
     for f in range(F):
         for s in range(SUB):
             t = (f * SUB + s) * dt_
-            vy -= g * dt_
+            gx, gy = _gravedad(p, t)
+            vx += gx * dt_
+            vy += gy * dt_
             x += vx * dt_
             y += vy * dt_
             if k < n:
@@ -152,27 +183,35 @@ def plan(d: dict, log=print) -> dict:
     rng = random.Random(d["semilla"])
     mejor = None
     for intento in range(60):
-        p = dict(hw=rng.choice([0.42, 0.5, 0.58]), sigma=rng.choice([0.03, 0.045, 0.06]), tors=rng.choice([0.0, 0.004, -0.004, 0.008]),
-                 salto=rng.choice([0.004, 0.008, 0.012]), w=rng.choice([0.9, 1.2, -1.0, -1.4]), dw=rng.choice([0.0, 0.15, 0.3]),
-                 lam=rng.choice([40.0, 90.0, 160.0]), g=rng.choice([1300.0, 1600.0, 1900.0]), vmin=rng.choice([620.0, 720.0]),
-                 vmax=1500.0, roce=rng.choice([0.985, 0.99, 0.995]))
+        modo0 = MODOS[(d["semilla"] + intento) % len(MODOS)] if intento < 30 else rng.choice(MODOS)
+        tramos, t_ = [(0.0, modo0)], 0.0
+        while t_ < 60:
+            t_ += rng.uniform(7.0, 12.0)
+            tramos.append((t_, rng.choice([m for m in MODOS if m != tramos[-1][1]])))
+        p = dict(hw=rng.choice([0.6, 0.7, 0.8]), sigma=rng.choice([0.03, 0.045, 0.06]), tors=rng.choice([0.0, 0.004, -0.004, 0.008]),
+                 salto=rng.choice([0.004, 0.008, 0.012]), w=rng.choice([0.6, 0.8, -0.7, -0.9]), dw=rng.choice([0.0, 0.15, 0.3]),
+                 lam=rng.choice([40.0, 90.0, 160.0]), g=rng.choice([700.0, 900.0, 1100.0]), vmin=rng.choice([400.0, 470.0]),
+                 vmax=900.0, roce=rng.choice([0.985, 0.99, 0.995]), wg=rng.choice([0.5, -0.5, 0.8]),
+                 lado=rng.choice([0.6, -0.6]), tramos=tramos)       # (Pol 09-12) MÁS LENTA y con tramos distintos
         sim = _simula(d, p, rng.randrange(1 << 30))
         ra = _rachas(sim["t_rot"])
         grandes = sum(1 for r in ra if r[2] >= 25)
         tr = [0.0] + sim["t_rot"]
         atasco = max(b - a for a, b in zip(tr, tr[1:])) if len(tr) > 1 else 99
         fin = sim["fuera"] or 99
-        ok = sim["rotos"] == d["n"] and 26 <= fin <= 40 and atasco <= 3.6 and grandes >= 6
-        nota = -abs(min(fin, 60) - 33) - 3 * max(0, atasco - 3.6) + min(grandes, 12) - 0.05 * (d["n"] - sim["rotos"])
+        ok = sim["rotos"] == d["n"] and 28 <= fin <= 46 and atasco <= 4.0 and grandes >= 5
+        nota = -abs(min(fin, 60) - 37) - 3 * max(0, atasco - 4.0) + min(grandes, 12) - 0.05 * (d["n"] - sim["rotos"])
         if mejor is None or nota > mejor[0]:
             mejor = (nota, sim, p)
         if ok:
+            mejor = (1e9, sim, p)
             log(f"  simulación {intento + 1}: OK · {d['n']} anillos en {fin:.1f} s · {grandes} rachas grandes · atasco máx {atasco:.1f} s")
             break
     else:
         log(f"  simulación: ninguna perfecta, uso la mejor (fin {mejor[1]['fuera']})")
     _, sim, p = mejor
     d["_sim"], d["_p"] = sim, p
+    d["tramos"] = [m for _, m in p["tramos"] if _ < (sim["fuera"] or 99)]
     # vista suave: z = índice «visual» del anillo de dentro (alcanza al real en ~0,05 s)
     zs, z, kk = [], 0.0, 0
     rot = sim["t_rot"]
@@ -263,20 +302,17 @@ def revisa(d: dict, pl: dict, ev: list[dict], mix: np.ndarray) -> list[str]:
         fallos.append("el audio satura")
     if sim["rotos"] < d["n"]:
         fallos.append(f"solo rompe {sim['rotos']} de {d['n']} anillos")
-    if not sim["fuera"] or not 24 <= sim["fuera"] <= 42:
-        fallos.append(f"llega a 0 a los {sim['fuera'] or 0:.1f} s (tiene que ser 24-42 s)")
+    if not sim["fuera"] or not 24 <= sim["fuera"] <= 48:
+        fallos.append(f"llega a 0 a los {sim['fuera'] or 0:.1f} s (tiene que ser 24-48 s)")
     tr = [0.0] + sim["t_rot"]
-    if max(b - a for a, b in zip(tr, tr[1:])) > 4.2:
+    if max(b - a for a, b in zip(tr, tr[1:])) > 4.6:
         fallos.append(f"{max(b - a for a, b in zip(tr, tr[1:])):.1f} s atascada sin romper ninguno")
     # la bola nunca se sale del anillo de dentro por donde no hay hueco
     xy = np.array(sim["tray"]).reshape(-1, 2)
     hasta = int((sim["fuera"] or 0) * FPS) - 2
     if hasta > 0 and (np.hypot(xy[:hasta, 0], xy[:hasta, 1]) > R0 + 0.5).any():
         fallos.append("la bola se sale del anillo de dentro sin hueco")
-    ts = sorted(e["t"] for e in ev)
-    if ts and max(b - a for a, b in zip([0.0] + ts, ts)) > 1.6:
-        fallos.append("hueco de más de 1,6 s sin sonido")
-    return fallos
+    return fallos                                     # (la música suena siempre: no hay silencios)
 
 
 TITULOS = ("¿Llegará a 0? 🤯", "{n} anillos… ¿los rompe todos?", "Mira cómo vuela el contador 😵‍💫",

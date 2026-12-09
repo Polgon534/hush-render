@@ -108,10 +108,20 @@ def _sintetiza(segundos: float, semilla: int) -> np.ndarray:
            "lofi": rng.choice([84, 88, 90]), "house": rng.choice([120, 124]), "synthwave": rng.choice([100, 104, 108])}[estilo]
     beat = 60.0 / bpm
     ton = 45 + rng.randrange(12)                      # tónica entre la2 y sol#3
-    prog = PROGRESIONES[rng.choice(list(PROGRESIONES))]
+    p1, p2 = rng.sample(list(PROGRESIONES), 2)
+    prog, prog2 = PROGRESIONES[p1], PROGRESIONES[p2]
     n = int(segundos * SR) + SR
     bar = 4 * beat
     nbar = int(math.ceil((segundos + 1) / bar))
+    # (Pol 09-12: «que la canción vaya variando») SECCIONES de 4 compases: intro → A → B → parón → subidón …
+    orden = ["intro"]
+    while len(orden) * 4 < nbar + 4:
+        orden += rng.choice([["A", "B", "parada", "subidon"], ["A", "parada", "subidon", "B"], ["B", "A", "parada", "subidon"]])
+    if rng.random() < 0.5:
+        orden[0] = "A"
+    secs = [orden[b // 4] for b in range(nbar)]
+    sube = rng.choice([0, 2, 3])                     # el subidón puede subir de tono
+    con_bateria = lambda b: secs[b] in ("A", "B", "subidon")
     L = np.zeros(n); R = np.zeros(n)
     kick_t, snare_t = [], []
     # --- batería
@@ -128,16 +138,19 @@ def _sintetiza(segundos: float, semilla: int) -> np.ndarray:
     swing = 0.06 if estilo == "lofi" else 0.0
     for b in range(nbar):
         t0 = b * bar
-        intro = b < 2
+        intro = not con_bateria(b)
         for q in range(4):
             tq = t0 + q * beat
             if estilo in ("house", "future") or q in (0, 2) or (estilo == "synthwave"):
-                if not (intro and estilo != "house") and (estilo != "lofi" or q in (0, 2)):
+                if not intro and (estilo != "lofi" or q in (0, 2)):
                     _pon(L, kick, tq, 0.5); _pon(R, kick, tq, 0.5); kick_t.append(tq)
             if estilo == "lofi" and q == 2 and rng.random() < 0.5 and not intro:
                 _pon(L, kick, tq + beat / 2, 0.35); _pon(R, kick, tq + beat / 2, 0.35)
             if q in (1, 3) and not intro:
                 _pon(L, clap, tq, 0.6); _pon(R, clap, tq + 0.004, 0.6); snare_t.append(tq)
+            if secs[b] in ("B", "subidon") and estilo != "lofi":       # semicorcheas de charles: más energía
+                for e4 in (1, 3):
+                    _pon(L, hat, tq + e4 * beat / 4, 0.12); _pon(R, hat, tq + e4 * beat / 4 + 0.002, 0.10)
             for e in (0, 1):
                 th_ = tq + e * beat / 2 + (swing * beat if e else 0)
                 if estilo == "house" and e == 1:
@@ -146,11 +159,16 @@ def _sintetiza(segundos: float, semilla: int) -> np.ndarray:
                     _pon(L, hat, th_, 0.30 if e else 0.18); _pon(R, hat, th_ + 0.003, 0.26 if e else 0.16)
     # --- acordes, bajo y arpegio
     pad = np.zeros(n); bajo = np.zeros(n); arp = np.zeros(n)
-    patron = rng.choice([[0, 1, 2, 1, 3, 2, 1, 2], [0, 2, 1, 3, 0, 2, 1, 3], [0, 1, 2, 3, 2, 1, 0, 1], [3, 2, 1, 0, 1, 2, 3, 2]])
+    patrones = rng.sample([[0, 1, 2, 1, 3, 2, 1, 2], [0, 2, 1, 3, 0, 2, 1, 3], [0, 1, 2, 3, 2, 1, 0, 1], [3, 2, 1, 0, 1, 2, 3, 2],
+                           [0, 0, 2, 1, 3, 3, 2, 1]], 2)
+    lead = np.zeros(n)
+    riser_t = [b * bar for b in range(1, nbar) if secs[b] == "subidon" and secs[b - 1] == "parada"]
     arm_pad = 10 if estilo != "lofi" else 6
     for b in range(nbar):
-        grado, menor = prog[b % len(prog)]
-        raiz = ton + grado
+        pr = prog2 if secs[b] == "B" else prog
+        grado, menor = pr[b % len(pr)]
+        raiz = ton + grado + (sube if secs[b] == "subidon" else 0)
+        patron = patrones[1] if secs[b] in ("B", "subidon") else patrones[0]
         notas = [raiz, raiz + (3 if menor else 4), raiz + 7, raiz + 12]
         t0 = b * bar
         dur = int(bar * SR) + int(0.05 * SR)
@@ -161,7 +179,7 @@ def _sintetiza(segundos: float, semilla: int) -> np.ndarray:
         # bajo: corcheas (house/future), negras (lofi/synthwave), con su propia envolvente
         paso = beat / 2 if estilo in ("house", "future", "synthwave") else beat
         npaso = int(round(bar / paso))
-        for q in range(npaso):
+        for q in range(npaso if secs[b] not in ("intro", "parada") else 0):
             if estilo == "house" and q % 2 == 0:
                 continue
             m = raiz - 12 if raiz - 12 >= 33 else raiz
@@ -170,7 +188,14 @@ def _sintetiza(segundos: float, semilla: int) -> np.ndarray:
             s[:int(0.004 * SR)] *= np.linspace(0, 1, int(0.004 * SR))
             _pon(bajo, s, t0 + q * paso, 0.30)
         # arpegio en semicorcheas (entra en el compás 2)
-        if b >= 1:
+        if secs[b] == "subidon":                     # melodía arriba en el subidón
+            for q in range(8):
+                m = notas[patron[(q * 3) % len(patron)]] + 36
+                ln = int(beat * 0.5 * SR); ta = np.arange(ln) / SR
+                s = (np.sin(2 * np.pi * _hz(m) * ta) + 0.2 * np.sin(6 * np.pi * _hz(m) * ta)) * np.exp(-ta / 0.25)
+                s[:int(0.005 * SR)] *= np.linspace(0, 1, int(0.005 * SR))
+                _pon(lead, s, t0 + q * beat / 2, 0.10)
+        if b >= 1 or secs[b] != "intro":
             p16 = beat / 4 if estilo != "lofi" else beat / 2
             for q in range(int(round(bar / p16))):
                 m = notas[patron[q % len(patron)]] + 24
@@ -188,8 +213,12 @@ def _sintetiza(segundos: float, semilla: int) -> np.ndarray:
     mel = (pad + bajo) * sc
     eco = np.zeros(n); d_ = int(beat * 0.75 * SR)
     eco[d_:] = arp[:-d_] * 0.35
-    L += mel + arp * 0.9 + eco * 0.6
-    R += mel + arp * 0.6 + eco * 0.9
+    for tr in riser_t:                               # «whoosh» que sube antes del subidón
+        ln = int(bar * SR); tr0 = max(0.0, tr - bar)
+        ru = _hp(nrng.standard_normal(ln), 800) * np.linspace(0, 1, ln) ** 2.5
+        _pon(L, ru, tr0, 0.10); _pon(R, ru[::-1][::-1], tr0, 0.10)
+    L += mel + arp * 0.9 + eco * 0.6 + lead * 0.8
+    R += mel + arp * 0.6 + eco * 0.9 + lead
     out = np.stack([L, R], 1)[: int(segundos * SR)]
     out = np.tanh(out * 1.4) / np.tanh(1.4)
     k = int(0.3 * SR)

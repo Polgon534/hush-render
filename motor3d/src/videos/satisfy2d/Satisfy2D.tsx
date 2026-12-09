@@ -473,23 +473,11 @@ function pintaFusion(g: CanvasRenderingContext2D, P: any, f: number, D: DatosF) 
     }
     g.restore();
   }
-  // ---- el tubo y la cola de escudos que esperan
-  const tw = r0 + 12, ytop = cy - rc, yt0 = 420;
-  const cad: number[] = P.caidas;
-  let nC = 0; while (nC < cad.length && cad[nC] <= t) nC++;
-  const sig = nC < cad.length ? cad[nC] : null, prev = nC ? cad[nC - 1] : 0;
-  const baja = sig !== null ? Math.min(1, Math.max(0, (t - prev) / Math.max(0.05, Math.min(P.cada, sig - prev)))) : 0;
-  if (!fin) {
-    g.save(); g.beginPath(); g.rect(cx - tw, yt0, 2 * tw, ytop - yt0 + 4); g.clip();
-    const paso = 2 * r0 + 8;
-    for (let q = 0; q < 8; q++) {
-      const y = ytop - r0 - 6 - (q - baja + 1) * paso + paso;
-      if (y < yt0 - r0) break;
-      const s = D.spr[0]; const k = (r0 * 1.0) / (s.width / 2 - 4) * (s.width / 2);
-      g.drawImage(s, cx - k, y - k, 2 * k, 2 * k);
-    }
-    g.restore();
-  }
+  // ---- el tubo (Pol 09-12: los escudos aparecen arriba y bajan ENTEROS por dentro; nada se corta)
+  const tw = r0 + 12, ytop = cy - rc, yt0 = P.yt0 || 420;
+  const vid = g.createLinearGradient(cx - tw, 0, cx + tw, 0);
+  vid.addColorStop(0, "rgba(255,255,255,0.10)"); vid.addColorStop(0.5, "rgba(255,255,255,0.02)"); vid.addColorStop(1, "rgba(255,255,255,0.10)");
+  g.fillStyle = vid; g.fillRect(cx - tw, yt0, 2 * tw, ytop - yt0 + 6);
   g.save();
   g.strokeStyle = "rgba(255,255,255,0.92)"; g.lineWidth = 5; g.lineCap = "round";
   const aTubo = Math.asin(Math.min(0.99, tw / rc));
