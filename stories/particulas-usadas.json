@@ -414,5 +414,30 @@
     "escala": "la_menor",
     "pinzas": 2,
     "fondo": "noche"
+  },
+  {
+    "fecha": "2026-12-09",
+    "slug": "satisfy-2026-12-09-pinzas-neon",
+    "mecanismo": "pinzas",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-09-pinzas-neon/satisfy-2026-12-09-pinzas-neon.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "look": "papel/esfera/doble",
+    "paleta": "neon",
+    "escala": "fa_mayor",
+    "pinzas": 2,
+    "fondo": "abismo"
+  },
+  {
+    "fecha": "2026-12-09",
+    "slug": "satisfy-2026-12-09-anillos-cielo",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-09-anillos-cielo/satisfy-2026-12-09-anillos-cielo.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "look": "menta/estrella/puntos",
+    "paleta": "cielo",
+    "melodia": "rey_montana",
+    "fondo": "noche"
   }
 ]
