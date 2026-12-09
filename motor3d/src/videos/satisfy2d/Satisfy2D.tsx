@@ -88,8 +88,9 @@ function cierre(P: any, t: number, t0: number) {
 }
 
 function brazos(P: any, k: number, s: number, t = 0): [number, number][][] {
-  const th = P.angulos[k] + (P.giro || 0) * t, ux = Math.cos(th), uy = Math.sin(th), nx = -uy, ny = ux;
-  const px = ux * (P.R - 0.005), py = uy * (P.R - 0.005), a = P.brazo, b = P.brazo;
+  const th = P.angulos[k] + (P.giros ? P.giros[k] : (P.giro || 0)) * t, ux = Math.cos(th), uy = Math.sin(th), nx = -uy, ny = ux;   // (Pol 09-12) cada pinza a su velocidad
+  const rp = P.R - 0.005 + (P.fuera || 0);                                                // (Pol 09-12) asoman por fuera del aro
+  const px = ux * rp, py = uy * rp, a = P.brazo, b = P.brazo;
   const al = ((48 * Math.PI) / 180) * (1 - 0.82 * s), a2 = al * s + ((16 * Math.PI) / 180) * s * s * s;   // (Pol 24-11) se cierra del todo y las puntas se cruzan
   const out: [number, number][][] = [];
   for (const lado of [1, -1]) {
@@ -171,8 +172,8 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
     g.save(); g.strokeStyle = tintaDe(P, 0.92); g.lineWidth = 3.2;
     if (A === "neon") { g.strokeStyle = ac; g.lineWidth = 6; g.shadowColor = ac; g.shadowBlur = 28; }
     else if (A === "grueso") { const cg = (g as any).createConicGradient(0, CX, CY); /* (Pol 09-12) el aro NO gira */ P.colores.forEach((c: string, i: number) => cg.addColorStop(i / P.colores.length, c)); cg.addColorStop(1, P.colores[0]); g.strokeStyle = cg; g.lineWidth = 14; }
-    else if (A === "discontinuo") { g.setLineDash([26, 18]); g.lineDashOffset = 0; g.lineWidth = 5; }
-    else if (A === "puntos") { g.setLineDash([0.1, 22]); g.lineCap = "round"; g.lineWidth = 9; g.lineDashOffset = 0; }
+    else if (A === "discontinuo") { g.lineWidth = 5; }                 // (Pol 09-12 tarde) nada de rayas: línea seguida
+    else if (A === "puntos") { g.lineWidth = 9; }                      // (Pol 09-12 tarde) línea seguida
     g.beginPath(); g.arc(CX, CY, rr + (A === "grueso" ? 7 : 0), 0, Math.PI * 2); g.stroke();
     if (A === "doble") { g.lineWidth = 2; g.globalAlpha = 0.55; g.beginPath(); g.arc(CX, CY, rr + 16, 0, Math.PI * 2); g.stroke(); }
     g.restore();
@@ -240,7 +241,7 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
   void rpx;
   // pinzas (por encima de las bolas, como en la referencia)
   P.angulos.forEach((th0: number, k: number) => {
-    const th = th0 + (P.giro || 0) * t;           // (Pol 08-12) pinzas que giran alrededor del aro (P.giro rad/s)
+    const th = th0 + (P.giros ? P.giros[k] : (P.giro || 0)) * t;   // (Pol 09-12) órbita: cada pinza a su velocidad y sentido
     let s = 0;
     for (const [t0, kk] of P.cierres) if (kk === k && t0 <= t) s = Math.max(s, cierre(P, t, t0));
     const br = brazos(P, k, s, t);
@@ -257,7 +258,7 @@ function pintaPinzas(g: CanvasRenderingContext2D, P: any, f: number, est: Estado
       }
     }
     if (neonP) g.restore();
-    const gx = CX + Math.cos(th) * (P.R + 0.02) * S, gy = CY - Math.sin(th) * (P.R + 0.02) * S;
+    const gx = CX + Math.cos(th) * (P.R + 0.02 + (P.fuera || 0)) * S, gy = CY - Math.sin(th) * (P.R + 0.02 + (P.fuera || 0)) * S;
     engranaje(g, gx, gy, 0.045 * S, s * 1.4 + k);
   });
 }
@@ -289,7 +290,7 @@ function pintaAnillos(g: CanvasRenderingContext2D, P: any, f: number) {
     const gw = P.grosor || 3; g.strokeStyle = cg; g.lineWidth = j === k ? gw * 1.4 : gw; g.lineCap = "round";
     if (j === k) { g.save(); g.shadowColor = `hsla(${tono(j)}, 90%, 70%, 0.9)`; g.shadowBlur = 14; }
     if (rr > 2600) continue;                                         // muy fuera de la pantalla: no se pinta
-    const rayado = disc.includes(j);                                  // (Pol 09-12) anillo discontinuo (cambia la canción)
+    const rayado = false && disc.includes(j);                         // (Pol 09-12 tarde) TODOS los anillos con línea seguida (solo el hueco)
     if (rayado) { g.setLineDash([24, 16]); g.lineWidth = (j === k ? gw * 1.4 : gw) * 1.25; }
     g.beginPath();
     g.arc(CX, CY, rr, -(hueco + hw), -(hueco - hw + Math.PI * 2), true);   // en pantalla el ángulo va al revés

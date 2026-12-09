@@ -68,9 +68,19 @@ def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict]
              ritmo=True, alterna=True, golpe=round(rng.uniform(0.78, 0.95), 2),
              t_cierra=0.6, t_sujeta=0.1, t_abre=0.5,
              r=rng.choice([0.031, 0.033, 0.035]), v=round(rng.uniform(0.66, 0.78), 3), semilla=rng.randrange(1 << 30))
+    # (Pol 09-12 tarde) ÓRBITA: el aro NO gira; las pinzas NO abren y cierran sin parar: dan vueltas enteras alrededor
+    # del aro, cada una a su velocidad y unas en sentido contrario a otras, asomando por fuera del aro. Cuando dos se
+    # CRUZAN se cierran de golpe (clac) y las bolas que pillan en medio EXPLOTAN y se duplican.
+    K_ = d["pinzas"] = rng.choice([2, 2, 3])
+    base = rng.uniform(0.95, 1.15)                     # una vuelta cada ~6 s: se cruzan cada ~3 s
+    signos = [1, -1, 1][:K_]
+    d["giros"] = [round(signos[k] * base * (1 + 0.35 * k + rng.uniform(-0.08, 0.08)), 3) for k in range(K_)]
+    d.update(orbita=True, ritmo=False, alterna=False, giro=0.0, fuera=0.13, t_cierra=0.16, t_sujeta=0.08, t_abre=0.32)
     d["periodo"] = round(d["golpe"] * d["pinzas"], 3)    # cada pinza cierra una vez por vuelta de golpes
     d["tope"] = int(0.45 * (1.0 / d["r"]) ** 2)         # tope de bolas (el final llena casi medio círculo)
     d["brazo"] = {2: 0.46, 3: 0.4, 4: 0.34}[d["pinzas"]]   # (24-11) pinzas grandes: atrapan sin imán
+    if d.get("orbita"):
+        d["brazo"] = {2: 0.36, 3: 0.32}[d["pinzas"]]
     for k, v in (overrides or {}).items():
         if v is not None:
             d[k] = v
@@ -81,7 +91,8 @@ def disenar(fecha: dt.date, overrides: dict | None = None, historial: list[dict]
 # ============================================================ geometría de las pinzas
 def _th(d: dict, k: int) -> float:
     """(Pol 08-12) ángulo de la pinza k AHORA: las pinzas pueden girar alrededor del aro (d["giro"] rad/s; d["_t"] = tiempo)"""
-    return DISPOSICIONES[d["pinzas"]][k] + d.get("giro", 0.0) * d.get("_t", 0.0)
+    w = d["giros"][k] if d.get("giros") else d.get("giro", 0.0)        # (Pol 09-12) cada pinza con su velocidad
+    return DISPOSICIONES[d["pinzas"]][k] + w * d.get("_t", 0.0)
 
 
 def _brazos(d: dict, k: int, s: float) -> list[tuple]:
@@ -90,7 +101,7 @@ def _brazos(d: dict, k: int, s: float) -> list[tuple]:
     th = _th(d, k)
     u = np.array([math.cos(th), math.sin(th)])            # hacia fuera
     n = np.array([-u[1], u[0]])                           # lateral
-    P = u * (d["R"] - 0.005)                              # pivote en el aro
+    P = u * (d["R"] - 0.005 + d.get("fuera", 0.0))                              # pivote en el aro
     a = b = d["brazo"]
     al = math.radians(48) * (1 - 0.82 * s)                # (Pol 23-11) se cierra DEL TODO: los brazos acaban casi juntos
     a2 = al * s + math.radians(16) * s ** 3               # (Pol 24-11) y al final las puntas se CRUZAN (tijera)
@@ -107,7 +118,7 @@ def _bolsa(d: dict, k: int) -> np.ndarray:
     th = _th(d, k)
     u = np.array([math.cos(th), math.sin(th)])
     n = np.array([-u[1], u[0]])
-    P = u * (d["R"] - 0.005)
+    P = u * (d["R"] - 0.005 + d.get("fuera", 0.0))
     a = d["brazo"]
     al = math.radians(48)                                 # la zona que atrapa: el rombo con la pinza a medio cerrar
     E1, E2 = P + a * (-u * math.cos(al) + n * math.sin(al)), P + a * (-u * math.cos(al) - n * math.sin(al))
@@ -126,7 +137,7 @@ def _punta(d: dict, k: int) -> np.ndarray:
     th = _th(d, k)
     u = np.array([math.cos(th), math.sin(th)])
     al = math.radians(48) * 0.18
-    return u * (d["R"] - 0.005) - u * (2 * d["brazo"] * math.cos(al) + 2.2 * d["r"])
+    return u * (d["R"] - 0.005 + d.get("fuera", 0.0)) - u * (2 * d["brazo"] * math.cos(al) + 2.2 * d["r"])
 
 
 def _dentro(poly: np.ndarray, P: np.ndarray) -> np.ndarray:
@@ -160,7 +171,189 @@ def _cierre(d: dict, t: float, t0: float) -> float:
 
 
 # ============================================================ simulación
+def _encuentros(d: dict, t: float, horizonte: float = 12.0) -> list[tuple]:
+    """(órbita) próximos cruces de pinzas: [(t_cruce, i, j, ángulo)] ordenados, desde t"""
+    K = d["pinzas"]
+    out = []
+    for i in range(K):
+        for j in range(i + 1, K):
+            th0 = DISPOSICIONES[K][i] - DISPOSICIONES[K][j]
+            dw = d["giros"][i] - d["giros"][j]
+            if abs(dw) < 1e-6:
+                continue
+            m_ini = math.floor((th0 + dw * t) / (2 * math.pi)) - 2
+            for m in range(m_ini, m_ini + 12):
+                tc = (2 * math.pi * m - th0) / dw
+                if t < tc <= t + horizonte:
+                    out.append((tc, i, j, DISPOSICIONES[K][i] + d["giros"][i] * tc))
+    return sorted(out)
+
+
+def _simula_orbita(d: dict) -> dict:
+    """(Pol 09-12 tarde) pinzas que orbitan en sentidos contrarios; al cruzarse, clac + explosión + duplicación"""
+    fps, sub = d["fps"], d["sub"]
+    dt_ = 1.0 / (fps * sub)
+    R, r, v = d["R"], d["r"], d["v"]
+    cap, K = d["tope"], d["pinzas"]
+    pos, vel, col = np.zeros((cap, 2)), np.zeros((cap, 2)), np.zeros(cap, int)
+    turbo = np.zeros(cap)
+    n = 1
+    ncol = len(PALETAS[d["paleta"]])
+    color_pinza = [(1 + k) % ncol for k in range(K)]
+    inicio = [-99.0] * K
+    F = int(round(d["segundos"] * fps))
+    claves, recolor, ev = [], [], []
+    hecho = set()
+    fu = d.get("fuera", 0.0)
+
+    def centro_bolsa(ang):
+        u = np.array([math.cos(ang), math.sin(ang)])
+        return u * (R - 0.005 + fu) - u * d["brazo"] * 1.05
+
+    def apunta(idx, origen, t):
+        prox = [e for e in _encuentros(d, t + 0.9) if e[0] < d["segundos"] - 1.0]
+        if not prox:
+            return
+        tc, i, j, ang = prox[0]
+        dv = centro_bolsa(ang) - origen
+        dist = float(np.hypot(*dv)) or 1e-6
+        sp = min(1.7 * v, max(0.7 * v, dist / max(0.3, tc - t)))
+        base = math.atan2(dv[1], dv[0])
+        nt = len(idx)
+        abre = min(0.6, 0.15 + 0.04 * nt)
+        for q, b in enumerate(idx):
+            a = base + (-abre + 2 * abre * (q + 0.5) / nt if nt > 1 else 0.0)
+            pos[b] = origen + np.array([math.cos(a), math.sin(a)]) * (1.2 * r + 2.1 * r * (q % 3))
+            vel[b] = (sp * math.cos(a), sp * math.sin(a))
+            turbo[b] = t + max(0.6, tc - t)
+
+    e0 = _encuentros(d, 0.0)[0]                       # la primera bola arranca cerca del primer cruce: pasa algo YA
+    c0 = centro_bolsa(e0[3])
+    pos[0] = c0 * (0.45 + 0.3 * random.Random(d["semilla"]).random())
+    dv0 = c0 - pos[0]
+    vel[0] = dv0 / max(1e-6, float(np.hypot(*dv0))) * min(v, float(np.hypot(*dv0)) / max(0.4, e0[0]))
+    turbo[0] = e0[0]
+    presas = {}
+    for f in range(F):
+        for s_ in range(sub):
+            t = (f * sub + s_) * dt_
+            d["_t"] = t
+            for (tc, i, j, ang) in _encuentros(d, t - dt_ - 1e-9, horizonte=dt_ * 1.5):
+                key = (round(tc, 4), i, j)
+                if tc > t or key in hecho:
+                    continue
+                hecho.add(key)
+                if tc > d["segundos"] - 1.0:
+                    continue
+                dentro = np.nonzero(_dentro(_bolsa(d, i), pos[:n]) | _dentro(_bolsa(d, j), pos[:n]))[0]
+                for k in (i, j):
+                    inicio[k] = t
+                    ev.append(dict(t=t, tipo="cierra", k=k, m=len(dentro)))
+                presas[key] = (t, dentro, ang)
+            prox = _encuentros(d, t, horizonte=0.9)
+            if prox:                                        # imán suave hacia el próximo cruce
+                c = centro_bolsa(prox[0][3])
+                dd_ = c - pos[:n]
+                dist_ = np.maximum(np.hypot(dd_[:, 0], dd_[:, 1]), 1e-6)
+                m_ = dist_ < 0.6
+                if m_.any():
+                    vel[:n][m_] += (dd_[m_] / dist_[m_][:, None]) * 2.2 * dt_
+            for key in list(presas):
+                t0, dentro, ang = presas[key]
+                _, i, j = key
+                if t - t0 < d["t_cierra"]:
+                    if len(dentro):
+                        pos[dentro] += (centro_bolsa(ang) - pos[dentro]) * min(1.0, dt_ * 8)
+                        vel[dentro] = 0
+                    continue
+                del presas[key]
+                if not len(dentro):
+                    continue
+                fr = t / d["segundos"]
+                mult = 3 if fr < 0.4 else 4 if fr < 0.6 else 6 if fr < 0.8 else 10
+                limite = cap if fr >= 0.75 else int(4 + 120 * (fr / 0.75) ** 2.0)
+                c = color_pinza[i]
+                todas, nuevas = list(dentro), []
+                for b in dentro:
+                    for _ in range(mult - 1):
+                        if n >= cap or n >= limite:
+                            break
+                        todas.append(n); nuevas.append(n); n += 1
+                u = np.array([math.cos(ang), math.sin(ang)])
+                origen = u * min(R - 3 * r, R - 0.005 + fu - d["brazo"] * 1.5)
+                apunta(todas, origen, t)
+                col[todas] = c
+                recolor.append([f, c, [int(x) for x in dentro], (nuevas[0] if nuevas else n), n,
+                                round(t0, 4), round(float(origen[0]), 4), round(float(origen[1]), 4)])
+                ev.append(dict(t=t, tipo="duplica", k=i, m=len(dentro), nuevas=len(nuevas), x=float(origen[0]), y=float(origen[1])))
+                color_pinza[i] = (c + K) % ncol if ncol > K else (c + 1) % ncol
+                color_pinza[j] = color_pinza[i]
+            P = pos[:n]
+            V = vel[:n]
+            P += V * dt_
+            libres = np.ones(n, bool)
+            for (_, dentro, _a) in presas.values():
+                libres[dentro[dentro < n]] = False
+            for k in range(K):
+                sc = _cierre(d, t, inicio[k])
+                for A, B in _brazos(d, k, sc):
+                    AB = B - A
+                    L2 = AB @ AB
+                    uu = np.clip(((P - A) @ AB) / L2, 0, 1)
+                    C = A + uu[:, None] * AB
+                    D = P - C
+                    dist = np.hypot(D[:, 0], D[:, 1])
+                    lim = r + 0.012
+                    m = (dist < lim) & libres
+                    if m.any():
+                        nr = D[m] / np.maximum(dist[m], 1e-9)[:, None]
+                        P[m] = C[m] + nr * lim
+                        vn = (V[m] * nr).sum(1)
+                        V[m] -= (2 * np.minimum(vn, 0))[:, None] * nr
+            rr = np.hypot(P[:, 0], P[:, 1])
+            m = rr > R - r
+            if m.any():
+                nr = P[m] / rr[m][:, None]
+                vn = (V[m] * nr).sum(1)
+                V[m] -= (2 * np.maximum(vn, 0))[:, None] * nr
+                P[m] = nr * (R - r)
+            if n > 1:
+                dx = P[:, None, :] - P[None, :, :]
+                d2 = (dx ** 2).sum(2)
+                ii, jj = np.nonzero(np.triu(d2 < (2 * r) ** 2, 1))
+                ok_ = libres[ii] & libres[jj]
+                ii, jj = ii[ok_], jj[ok_]
+                if len(ii):
+                    dd = P[ii] - P[jj]
+                    dn = np.maximum(np.hypot(dd[:, 0], dd[:, 1]), 1e-9)
+                    nn = dd / dn[:, None]
+                    sep = ((2 * r - dn) / 2)[:, None] * nn * 0.9
+                    np.add.at(P, ii, sep)
+                    np.add.at(P, jj, -sep)
+                    rv = ((V[ii] - V[jj]) * nn).sum(1)
+                    q = rv < 0
+                    imp = (rv * q)[:, None] * nn
+                    np.add.at(V, ii, -imp)
+                    np.add.at(V, jj, imp)
+            rr = np.hypot(P[:, 0], P[:, 1])
+            m = rr > R - r
+            if m.any():
+                P[m] = P[m] / rr[m][:, None] * (R - r)
+            sp = np.maximum(np.hypot(V[:, 0], V[:, 1]), 1e-9)
+            vt = v * (1 - 0.72 * (n / cap) ** 1.3)
+            ex = np.where(turbo[:n] > t, 0.0, 0.15)
+            V *= ((vt / sp) ** ex)[:, None]
+        if f % 2 == 0:
+            claves.append(np.round(pos[:n] * 10000).astype(np.int16).ravel())
+    cierres = [[e["t"], e["k"]] for e in ev if e["tipo"] == "cierra"]
+    d["_t"] = 0.0
+    return dict(claves=claves, recolor=recolor, ev=ev, n=n, cierres=cierres, F=F)
+
+
+
 def _simula(d: dict) -> dict:
+    if d.get("orbita"):
+        return _simula_orbita(d)
     rng = np.random.default_rng(d["semilla"])
     fps, sub = d["fps"], d["sub"]
     dt_ = 1.0 / (fps * sub)
@@ -387,7 +580,7 @@ def plan(d: dict, log=print) -> dict:
     return dict(fps=d["fps"], frames=int(round(d["segundos"] * d["fps"])), segundos=d["segundos"], estilo="pinzas",
                 R=d["R"], r=d["r"], colores=PALETAS[d["paleta"]], cuantas=cuantas, pos=base64.b64encode(blob).decode(),
                 paso_claves=2, recolor=sim["recolor"], pinzas=d["pinzas"], brazo=d["brazo"],
-                angulos=DISPOSICIONES[d["pinzas"]], giro=d.get("giro", 0.0), cierres=sim["cierres"], t_cierra=d["t_cierra"], t_sujeta=d["t_sujeta"],
+                angulos=DISPOSICIONES[d["pinzas"]], giro=d.get("giro", 0.0), giros=d.get("giros"), fuera=d.get("fuera", 0.0), cierres=sim["cierres"], t_cierra=d["t_cierra"], t_sujeta=d["t_sujeta"],
                 t_abre=d["t_abre"], max_bolas=sim["n"], fondo=FONDOS.get(d.get("fondo", "negro"), "#000000"))
 
 
@@ -399,7 +592,8 @@ def eventos(d: dict, pl: dict) -> list[dict]:
     for e in d["_sim"]["ev"]:
         pan = 0.0 if e["tipo"] == "cierra" else max(-0.7, min(0.7, e["x"] * 0.6))
         if e["tipo"] == "cierra":
-            lado = 0.6 * math.cos(pl["angulos"][e["k"]] + pl.get("giro", 0.0) * e["t"])
+            w_ = pl["giros"][e["k"]] if pl.get("giros") else pl.get("giro", 0.0)
+            lado = 0.6 * math.cos(pl["angulos"][e["k"]] + w_ * e["t"])
             ev.append(dict(t=e["t"], tipo="clunk", midi=raiz - 12, pan=lado, gain=1.0))
             if e.get("m"):
                 ev.append(dict(t=e["t"] + 0.02, tipo="aplasta", midi=0, m=e["m"], pan=lado, gain=1.0))
