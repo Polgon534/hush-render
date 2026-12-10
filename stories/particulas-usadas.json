@@ -439,5 +439,27 @@
     "paleta": "cielo",
     "melodia": "rey_montana",
     "fondo": "noche"
+  },
+  {
+    "fecha": "2026-12-10",
+    "slug": "satisfy-2026-12-10-fusion-barcelona",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-10-fusion-barcelona/satisfy-2026-12-10-fusion-barcelona.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "napoli-tottenham-dortmund-juventus-arsenal-liverpool-real-madrid-barcelona",
+    "final": "barcelona",
+    "aro": "oro"
+  },
+  {
+    "fecha": "2026-12-10",
+    "slug": "satisfy-2026-12-10-anillos-750-oceano",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-10-anillos-750-oceano/satisfy-2026-12-10-anillos-750-oceano.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "oceano",
+    "fondo": "tinta",
+    "n": 750
   }
 ]
