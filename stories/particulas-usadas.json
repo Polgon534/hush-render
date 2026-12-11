@@ -461,5 +461,27 @@
     "paleta": "oceano",
     "fondo": "tinta",
     "n": 750
+  },
+  {
+    "fecha": "2026-12-11",
+    "slug": "satisfy-2026-12-11-fusion-man-city",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-11-fusion-man-city/satisfy-2026-12-11-fusion-man-city.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "tottenham-atletico-juventus-milan-arsenal-man-united-bayern-man-city",
+    "final": "man-city",
+    "aro": "esmeralda"
+  },
+  {
+    "fecha": "2026-12-11",
+    "slug": "satisfy-2026-12-11-anillos-600-caramelo",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-11-anillos-600-caramelo/satisfy-2026-12-11-anillos-600-caramelo.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "caramelo",
+    "fondo": "abismo",
+    "n": 600
   }
 ]
