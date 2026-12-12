@@ -483,5 +483,27 @@
     "paleta": "caramelo",
     "fondo": "abismo",
     "n": 600
+  },
+  {
+    "fecha": "2026-12-12",
+    "slug": "satisfy-2026-12-12-fusion-bayern",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-12-fusion-bayern/satisfy-2026-12-12-fusion-bayern.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "napoli-leverkusen-tottenham-atletico-milan-chelsea-arsenal-bayern",
+    "final": "bayern",
+    "aro": "neon"
+  },
+  {
+    "fecha": "2026-12-12",
+    "slug": "satisfy-2026-12-12-anillos-600-aurora",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-12-anillos-600-aurora/satisfy-2026-12-12-anillos-600-aurora.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "aurora",
+    "fondo": "abismo",
+    "n": 600
   }
 ]
