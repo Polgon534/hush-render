@@ -414,5 +414,29 @@
   "tema": null,
   "slug": "history-2026-12-12-interactivo-sigue",
   "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/history/history-2026-12-12-interactivo-sigue/history-2026-12-12-interactivo-sigue.mp4"
+ },
+ {
+  "fecha": "2026-12-13",
+  "canal": "skin",
+  "tipo": "encuentra",
+  "tema": null,
+  "slug": "skin-2026-12-13-interactivo-encuentra",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/skin/skin-2026-12-13-interactivo-encuentra/skin-2026-12-13-interactivo-encuentra.mp4"
+ },
+ {
+  "fecha": "2026-12-13",
+  "canal": "football",
+  "tipo": "cuenta",
+  "tema": null,
+  "slug": "football-2026-12-13-interactivo-cuenta",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/football/football-2026-12-13-interactivo-cuenta/football-2026-12-13-interactivo-cuenta.mp4"
+ },
+ {
+  "fecha": "2026-12-13",
+  "canal": "history",
+  "tipo": "cuenta",
+  "tema": null,
+  "slug": "history-2026-12-13-interactivo-cuenta",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/history/history-2026-12-13-interactivo-cuenta/history-2026-12-13-interactivo-cuenta.mp4"
  }
 ]
