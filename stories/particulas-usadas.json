@@ -549,5 +549,27 @@
     "paleta": "pastel",
     "fondo": "noche",
     "n": 600
+  },
+  {
+    "fecha": "2026-12-15",
+    "slug": "satisfy-2026-12-15-fusion-psg",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-15-fusion-psg/satisfy-2026-12-15-fusion-psg.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "benfica-napoli-tottenham-atletico-dortmund-inter-chelsea-psg",
+    "final": "psg",
+    "aro": "arcoiris"
+  },
+  {
+    "fecha": "2026-12-15",
+    "slug": "satisfy-2026-12-15-anillos-600-atardecer",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-15-anillos-600-atardecer/satisfy-2026-12-15-anillos-600-atardecer.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "atardecer",
+    "fondo": "abismo",
+    "n": 600
   }
 ]
