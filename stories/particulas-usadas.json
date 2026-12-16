@@ -571,5 +571,27 @@
     "paleta": "atardecer",
     "fondo": "abismo",
     "n": 600
+  },
+  {
+    "fecha": "2026-12-16",
+    "slug": "satisfy-2026-12-16-fusion-liverpool",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-16-fusion-liverpool/satisfy-2026-12-16-fusion-liverpool.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "porto-napoli-leverkusen-tottenham-dortmund-chelsea-psg-liverpool",
+    "final": "liverpool",
+    "aro": "oro"
+  },
+  {
+    "fecha": "2026-12-16",
+    "slug": "satisfy-2026-12-16-anillos-500-pastel",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-16-anillos-500-pastel/satisfy-2026-12-16-anillos-500-pastel.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "pastel",
+    "fondo": "vino",
+    "n": 500
   }
 ]
