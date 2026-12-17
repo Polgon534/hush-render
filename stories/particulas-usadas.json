@@ -593,5 +593,27 @@
     "paleta": "pastel",
     "fondo": "vino",
     "n": 500
+  },
+  {
+    "fecha": "2026-12-17",
+    "slug": "satisfy-2026-12-17-fusion-real-madrid",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-17-fusion-real-madrid/satisfy-2026-12-17-fusion-real-madrid.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "benfica-dortmund-inter-psg-bayern-man-city-barcelona-real-madrid",
+    "final": "real-madrid",
+    "aro": "esmeralda"
+  },
+  {
+    "fecha": "2026-12-17",
+    "slug": "satisfy-2026-12-17-anillos-750-aurora",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-17-anillos-750-aurora/satisfy-2026-12-17-anillos-750-aurora.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "aurora",
+    "fondo": "abismo",
+    "n": 750
   }
 ]
