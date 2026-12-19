@@ -558,5 +558,29 @@
   "tema": null,
   "slug": "history-2026-12-18-interactivo-memoria",
   "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/history/history-2026-12-18-interactivo-memoria/history-2026-12-18-interactivo-memoria.mp4"
+ },
+ {
+  "fecha": "2026-12-19",
+  "canal": "skin",
+  "tipo": "troxler",
+  "tema": null,
+  "slug": "skin-2026-12-19-interactivo-troxler",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/skin/skin-2026-12-19-interactivo-troxler/skin-2026-12-19-interactivo-troxler.mp4"
+ },
+ {
+  "fecha": "2026-12-19",
+  "canal": "football",
+  "tipo": "memoria",
+  "tema": null,
+  "slug": "football-2026-12-19-interactivo-memoria",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/football/football-2026-12-19-interactivo-memoria/football-2026-12-19-interactivo-memoria.mp4"
+ },
+ {
+  "fecha": "2026-12-19",
+  "canal": "history",
+  "tipo": "sigue",
+  "tema": null,
+  "slug": "history-2026-12-19-interactivo-sigue",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/history/history-2026-12-19-interactivo-sigue/history-2026-12-19-interactivo-sigue.mp4"
  }
 ]
