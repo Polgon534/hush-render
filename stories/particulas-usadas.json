@@ -659,5 +659,27 @@
     "paleta": "atardecer",
     "fondo": "abismo",
     "n": 600
+  },
+  {
+    "fecha": "2026-12-20",
+    "slug": "satisfy-2026-12-20-fusion-real-madrid",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-20-fusion-real-madrid/satisfy-2026-12-20-fusion-real-madrid.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "napoli-dortmund-juventus-chelsea-man-united-man-city-barcelona-real-madrid",
+    "final": "real-madrid",
+    "aro": "hielo"
+  },
+  {
+    "fecha": "2026-12-20",
+    "slug": "satisfy-2026-12-20-anillos-750-pastel",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-20-anillos-750-pastel/satisfy-2026-12-20-anillos-750-pastel.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "pastel",
+    "fondo": "tinta",
+    "n": 750
   }
 ]
