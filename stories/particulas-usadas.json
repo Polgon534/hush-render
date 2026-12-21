@@ -681,5 +681,27 @@
     "paleta": "pastel",
     "fondo": "tinta",
     "n": 750
+  },
+  {
+    "fecha": "2026-12-21",
+    "slug": "satisfy-2026-12-21-fusion-barcelona",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-21-fusion-barcelona/satisfy-2026-12-21-fusion-barcelona.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "porto-inter-chelsea-arsenal-man-city-real-madrid-barcelona",
+    "final": "barcelona",
+    "aro": "neon"
+  },
+  {
+    "fecha": "2026-12-21",
+    "slug": "satisfy-2026-12-21-anillos-400-oceano",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-21-anillos-400-oceano/satisfy-2026-12-21-anillos-400-oceano.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "oceano",
+    "fondo": "tinta",
+    "n": 400
   }
 ]
