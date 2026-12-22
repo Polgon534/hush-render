@@ -703,5 +703,27 @@
     "paleta": "oceano",
     "fondo": "tinta",
     "n": 400
+  },
+  {
+    "fecha": "2026-12-22",
+    "slug": "satisfy-2026-12-22-fusion-real-madrid",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-22-fusion-real-madrid/satisfy-2026-12-22-fusion-real-madrid.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "benfica-tottenham-atletico-juventus-milan-arsenal-barcelona-real-madrid",
+    "final": "real-madrid",
+    "aro": "esmeralda"
+  },
+  {
+    "fecha": "2026-12-22",
+    "slug": "satisfy-2026-12-22-anillos-600-pastel",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-22-anillos-600-pastel/satisfy-2026-12-22-anillos-600-pastel.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "pastel",
+    "fondo": "tinta",
+    "n": 600
   }
 ]
