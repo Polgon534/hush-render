@@ -725,5 +725,27 @@
     "paleta": "pastel",
     "fondo": "tinta",
     "n": 600
+  },
+  {
+    "fecha": "2026-12-23",
+    "slug": "satisfy-2026-12-23-fusion-barcelona",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-23-fusion-barcelona/satisfy-2026-12-23-fusion-barcelona.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "napoli-tottenham-juventus-inter-arsenal-bayern-real-madrid-barcelona",
+    "final": "barcelona",
+    "aro": "arcoiris"
+  },
+  {
+    "fecha": "2026-12-23",
+    "slug": "satisfy-2026-12-23-anillos-750-aurora",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-23-anillos-750-aurora/satisfy-2026-12-23-anillos-750-aurora.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "aurora",
+    "fondo": "vino",
+    "n": 750
   }
 ]
