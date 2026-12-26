@@ -791,5 +791,27 @@
     "paleta": "atardecer",
     "fondo": "abismo",
     "n": 400
+  },
+  {
+    "fecha": "2026-12-26",
+    "slug": "satisfy-2026-12-26-fusion-real-madrid",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-26-fusion-real-madrid/satisfy-2026-12-26-fusion-real-madrid.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "porto-leverkusen-dortmund-juventus-man-united-liverpool-man-city-real-madrid",
+    "final": "real-madrid",
+    "aro": "oro"
+  },
+  {
+    "fecha": "2026-12-26",
+    "slug": "satisfy-2026-12-26-anillos-600-lima",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-26-anillos-600-lima/satisfy-2026-12-26-anillos-600-lima.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "lima",
+    "fondo": "abismo",
+    "n": 600
   }
 ]
