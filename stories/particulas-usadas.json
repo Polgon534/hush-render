@@ -813,5 +813,27 @@
     "paleta": "lima",
     "fondo": "abismo",
     "n": 600
+  },
+  {
+    "fecha": "2026-12-27",
+    "slug": "satisfy-2026-12-27-fusion-barcelona",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-27-fusion-barcelona/satisfy-2026-12-27-fusion-barcelona.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "leverkusen-juventus-milan-chelsea-bayern-man-city-real-madrid-barcelona",
+    "final": "barcelona",
+    "aro": "fuego"
+  },
+  {
+    "fecha": "2026-12-27",
+    "slug": "satisfy-2026-12-27-anillos-750-oceano",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-27-anillos-750-oceano/satisfy-2026-12-27-anillos-750-oceano.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "oceano",
+    "fondo": "tinta",
+    "n": 750
   }
 ]
