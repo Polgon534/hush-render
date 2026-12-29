@@ -857,5 +857,27 @@
     "paleta": "atardecer",
     "fondo": "noche",
     "n": 750
+  },
+  {
+    "fecha": "2026-12-29",
+    "slug": "satisfy-2026-12-29-fusion-barcelona",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-29-fusion-barcelona/satisfy-2026-12-29-fusion-barcelona.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "benfica-napoli-leverkusen-tottenham-juventus-liverpool-real-madrid-barcelona",
+    "final": "barcelona",
+    "aro": "hielo"
+  },
+  {
+    "fecha": "2026-12-29",
+    "slug": "satisfy-2026-12-29-anillos-600-caramelo",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-29-anillos-600-caramelo/satisfy-2026-12-29-anillos-600-caramelo.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "caramelo",
+    "fondo": "abismo",
+    "n": 600
   }
 ]
