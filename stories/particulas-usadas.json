@@ -901,5 +901,27 @@
     "paleta": "aurora",
     "fondo": "abismo",
     "n": 600
+  },
+  {
+    "fecha": "2026-12-31",
+    "slug": "satisfy-2026-12-31-fusion-barcelona",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-31-fusion-barcelona/satisfy-2026-12-31-fusion-barcelona.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "dortmund-milan-chelsea-psg-man-united-liverpool-real-madrid-barcelona",
+    "final": "barcelona",
+    "aro": "hielo"
+  },
+  {
+    "fecha": "2026-12-31",
+    "slug": "satisfy-2026-12-31-anillos-500-lima",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2026-12-31-anillos-500-lima/satisfy-2026-12-31-anillos-500-lima.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "lima",
+    "fondo": "abismo",
+    "n": 500
   }
 ]
