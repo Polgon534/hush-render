@@ -923,5 +923,27 @@
     "paleta": "lima",
     "fondo": "abismo",
     "n": 500
+  },
+  {
+    "fecha": "2027-01-01",
+    "slug": "satisfy-2027-01-01-fusion-real-madrid",
+    "mecanismo": "fusion",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2027-01-01-fusion-real-madrid/satisfy-2027-01-01-fusion-real-madrid.mp4",
+    "turno": 1,
+    "estilo2": true,
+    "cadena": "benfica-napoli-atletico-arsenal-man-united-bayern-man-city-real-madrid",
+    "final": "real-madrid",
+    "aro": "fuego"
+  },
+  {
+    "fecha": "2027-01-01",
+    "slug": "satisfy-2027-01-01-anillos-500-caramelo",
+    "mecanismo": "anillos",
+    "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/satisfy/satisfy-2027-01-01-anillos-500-caramelo/satisfy-2027-01-01-anillos-500-caramelo.mp4",
+    "turno": 2,
+    "estilo2": true,
+    "paleta": "caramelo",
+    "fondo": "noche",
+    "n": 500
   }
 ]
