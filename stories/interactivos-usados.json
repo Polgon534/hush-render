@@ -894,5 +894,21 @@
   "tema": null,
   "slug": "history-2027-01-01-interactivo-cuenta",
   "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/history/history-2027-01-01-interactivo-cuenta/history-2027-01-01-interactivo-cuenta.mp4"
+ },
+ {
+  "fecha": "2027-01-02",
+  "canal": "skin",
+  "tipo": "encuentra",
+  "tema": null,
+  "slug": "skin-2027-01-02-interactivo-encuentra",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/skin/skin-2027-01-02-interactivo-encuentra/skin-2027-01-02-interactivo-encuentra.mp4"
+ },
+ {
+  "fecha": "2027-01-02",
+  "canal": "football",
+  "tipo": "sigue",
+  "tema": null,
+  "slug": "football-2027-01-02-interactivo-sigue",
+  "mp4": "/home/runner/work/hush-render/hush-render/videos-finales/football/football-2027-01-02-interactivo-sigue/football-2027-01-02-interactivo-sigue.mp4"
  }
 ]
